@@ -106,7 +106,7 @@
 </head>
 <body>
 <h1 id="mainTitle">ManorLordsTheoryCraft Veggie Backyard Simulator</h1>
-<div id="mainByline">by <a href="https://manorlordstheorycraft.github.io/MLTC-Home-Page/" target="_blank" rel="noopener">ManorLordsTheoryCraft</a> 9 Dec 2026</div>
+<div id="mainByline">by <a href="https://manorlordstheorycraft.github.io/MLTC-Home-Page/" target="_blank" rel="noopener">ManorLordsTheoryCraft</a> 11 Dec 2026</div>
 
 <details class="consider">
   <summary>Simulation considerations</summary>
@@ -2052,6 +2052,10 @@ var LIMIT_C1 = 500;          // coarsest grid: brackets the peak across the rang
 // sample either side of this threshold is not a crossing. Hence the extrapolated final
 // scan below: the coarse grid is not allowed to walk blind through the band.
 var LIMIT_PPSU = 85;
+// Right headroom on the Find Size Limits x axis, in plants. Shared by the drawing and
+// the hover mapping: the last measured point must not sit on the secondary y-axis, and
+// the pointer maths must use the same axis range or the readout lands on the wrong count.
+var LIMIT_XMARGIN = 50;
 // Plot size in px, user-resizable from the grip on its bottom-right corner. The
 // defaults are the old 760x250 grown by 20% and 30%. Kept in module scope because the
 // grip rewrites them and the plot is rebuilt from scratch on every panel repaint.
@@ -4100,10 +4104,14 @@ function plotSweepTick(J){
   var eta = '';
   if (got > 0 && total > got){
     var s = (el / got) * (total - got) / 1000;
+    if (s < 0.2) s = 0.2;
     eta = ' \u00b7 ~' + (s < 10 ? s.toFixed(1) : Math.round(s)) + 's left';
   }
-  showProgress(true, 'Plot sweep ' + got + '/' + total + ' \u00b7 ' + J.workers +
-    ' threads in parallel \u00b7 ' + pct + '% received' + eta);
+  // J.workers is the whole pool, which overstates the seed pair (2 jobs, 8 workers).
+  // Report the number of threads this batch can actually use.
+  var threads = Math.min(J.workers || 1, total || 1);
+  showProgress(true, 'Plot sweep ' + got + '/' + total + ' \u00b7 ' + threads +
+    (threads === 1 ? ' thread' : ' threads') + ' in parallel \u00b7 ' + pct + '% received' + eta);
   document.title = TITLE_IDLE + ' ' + got + '/' + total +
     (eta ? ' ' + eta.replace(' \u00b7 ', '') : '');
 }
@@ -4128,7 +4136,7 @@ function plotWorkerDone(w, d){
   if (cb) cb(J.results, J.failed);
 }
 function plotSweepNotice(msg, bad, holdMs){
-  showProgress(true, msg);
+  showProgress(true, msg, false);      // a terminal notice must not keep spinning
   setBusy(false);
   if (bad) console.warn('[plot sweep] ' + msg);
   setTimeout(function(){ showProgress(false); }, holdMs || 3500);
@@ -4136,7 +4144,7 @@ function plotSweepNotice(msg, bad, holdMs){
 }
 function startPlotSweep(){
   if (famRun){
-    plotSweepNotice('Wait for the worker sweep to finish.', true);
+    plotSweepNotice('Wait for the running sweep to finish.', true);
     return;
   }
   var sweepW = document.getElementById('plotW');
@@ -4153,15 +4161,15 @@ function startPlotSweep(){
   var sq = !!(document.getElementById('makeSquare').checked);
   var baseW = PLOT_STATE.w, baseL = PLOT_STATE.l;
   LIMIT_LOG_SETUP = logSetupNow();
-  // The plot axis is walked in 10 cm steps. There is deliberately no 100 cm floor any
-  // more: the fill's spacing comes from the plant step, and 10 cm is fine enough to land
-  // within a plant or two of the requested count at every frontage measured so far
-  // (2300 cm gains ~0.1 plants/cm, a 4600 cm square ~0.7).
-  var axisMin = 2300, axisMax = PLOT_MAX, stepCm = 10;
+  // The plot axis is walked on the same 100 cm grid plotCornersFromEdge() builds. Edge
+  // dimensions are whole metres, so a 10 cm walk only sampled the same rounded plot ten
+  // times and then stored its first ...50 cm request as the point's v. The curve is spaced
+  // in plants (plotNStep), not centimetres.
+  var axisMin = 2300, axisMax = PLOT_MAX, stepCm = 100;
   var nStep = plotNStep;
   var pts = [], seenV = {};
   var lastSimN = -1, prevV = null, prevP = null;
-  var limitV = null, capAtCeiling = false, failure = null;
+  var limitV = null, capAtCeiling = false, failure = null, ceilingReason = null;
   var t0 = performance.now(), v = axisMin;
   plotSweepRun = true; plotSweepAbort = false;
   skipStats = true;                 // the sweep reads its own aggregate
@@ -4173,10 +4181,9 @@ function startPlotSweep(){
     if (sq){ PLOT_STATE.w = a; PLOT_STATE.l = a; }
     else { PLOT_STATE.w = baseW; PLOT_STATE.l = a; }
   }
-  // The model rounds Edge dimensions to whole metres (plotCornersFromEdge). The sweep
-  // walks in 10 cm steps, so the first sample of a new rounded plot lands on a ...50 cm
-  // value. Store the dimensions the model actually used, not the raw sweep step, or every
-  // logged/displayed size reads 50 cm too small.
+  // The model rounds Edge dimensions to whole metres. The sweep now walks that same
+  // 100 cm grid, so the requested and actual sizes are equal; actualDims() still reads the
+  // corners the model actually used and remains the authority for every stored point.
   function actualDims(m){
     var c = (m && m.corners) || plotCorners();
     var w = Math.sqrt(Math.pow(c[1][0]-c[0][0],2) + Math.pow(c[1][1]-c[0][1],2));
@@ -4222,7 +4229,12 @@ function startPlotSweep(){
   }
   function done(){
     plotSweepRun = null;
-    finishPlotSweep(pts, limitV, capAtCeiling, sq, failure, t0);
+    if (BATCH && BATCH.canceled){
+      showPlotAfterSweep();
+      batchFinish(true);
+      return;
+    }
+    finishPlotSweep(pts, limitV, capAtCeiling, sq, failure, t0, ceilingReason);
   }
   // Runs one already-built plot on this thread: used when there is no worker pool, and to
   // repair any job a worker failed to deliver.
@@ -4236,7 +4248,7 @@ function startPlotSweep(){
     pts.push(pt); seenV[j.v] = pt;
   }
   function fill(){
-    // Walk the axis at the 10 cm step and choose ONE point per step of the plant count.
+    // Walk the axis on the 100 cm Edge grid and choose ONE point per step of the plant count.
     // The plot's plant count only exists in jumps (70, 78, 94, 104, 120 ... +8, +16, +10),
     // so "a step of N" cannot be hit exactly. The rule is therefore: take the available
     // count CLOSEST to lastN + nStep. A +8 jump is taken when the alternative is +24, and
@@ -4296,6 +4308,7 @@ function startPlotSweep(){
     if (!pool || !pool.length) return seq();
     try { sendSetup(); } catch (e){}          // workers may hold an older CFG
     plotSweepJobs = {
+      kind: 'fill',
       queue: jobs.slice(), pend: jobs.length, results: [], failed: false,
       got: 0, total: jobs.length, workers: pool.length, t0: performance.now(),
       onDone: function(results, failed){
@@ -4320,7 +4333,18 @@ function startPlotSweep(){
       limitV = axisMax; capAtCeiling = true; return fill();
     }
     var m = build(v);
-    if (!m.ok){ failure = {v:v, reason:m.reason}; return done(); }
+    if (!m.ok){
+      // The constructor's build limit is a ceiling, not a fatal error: measure the largest
+      // buildable plot and fill below it. Only a failure at the very first plot is fatal.
+      if (pts.length > 0 && v > axisMin){
+        ceilingReason = m.reason || 'the plot constructor rejected the next size';
+        limitV = Math.max(axisMin, v - stepCm);
+        capAtCeiling = true;
+        return fill();
+      }
+      failure = {v:v, reason:m.reason};
+      return done();
+    }
     var n2 = m.plants.count;
     if (n2 > PLANT_HARD){ limitV = v - stepCm; capAtCeiling = true; return fill(); }
     var forceSeed = (nextSeedV != null && v >= nextSeedV);
@@ -4337,7 +4361,7 @@ function startPlotSweep(){
         // finishPlotSweep() drops it if it is above the eventual limit.
         v = axisMin; lastSimN = -1; prevV = null; prevP = null;
         seedN0 = null; seedCrop0 = null; seedStage = 0; nextSeedV = null;
-        showProgress(true, 'Plot sweep: seed missed, restarting at '+axisMin+' cm');
+        showProgress(true, 'Plot sweep: seed missed, restarting from the floor');
         setTimeout(coarse, 0);
         return;
       }
@@ -4380,8 +4404,8 @@ function startPlotSweep(){
       }
       prevV = v; prevP = pt;
     }
-    showProgress(true, 'Plot sweep: bracketing at ' + v + ' cm \u00b7 N ' + n2 +
-                       ' \u00b7 ' + pts.length + ' simulated');
+    showProgress(true, 'Plot sweep: bracketing \u00b7 N ' + n2 + ' plants \u00b7 ' +
+                       pts.length + ' simulated');
     document.title = TITLE_IDLE + ' ' + pts.length;
     v += stepCm;
     setTimeout(coarse, 0);
@@ -4425,6 +4449,7 @@ function startPlotSweep(){
     }
     try { sendSetup(); } catch (e){}
     var J = plotSweepJobs = {
+      kind: 'seed',
       queue: jobs.slice(), pend: jobs.length, results: [], failed: false,
       got: 0, total: jobs.length, workers: pool.length, t0: performance.now(),
       onDone: function(results){ seedPairDone(results, m100, m85, v85); }
@@ -4468,7 +4493,7 @@ function startPlotSweep(){
       // The seed landed past the crossing; restart the bracket from the floor.
       v = axisMin; lastSimN = -1; prevV = null; prevP = null;
       seedN0 = null; seedCrop0 = null; seedStage = 0;
-      showProgress(true, 'Plot sweep: seed missed, restarting at '+axisMin+' cm');
+      showProgress(true, 'Plot sweep: seed missed, restarting from the floor');
       setTimeout(coarse, 0);
       return;
     }
@@ -4514,7 +4539,7 @@ function startPlotSweep(){
     seedN0 = null; seedCrop0 = null; seedStage = 0;
     // Name the long step before entering it: the first coarse point is the seeded plot
     // and can take many seconds at high family counts.
-    showProgress(true, 'Plot sweep: simulating first point at '+v+' cm \u00b7 N~'+seed.n100);
+    showProgress(true, 'Plot sweep: simulating first point \u00b7 N~'+seed.n100+' plants');
     afterPaint(function(){
       if (plotSweepAbort){ plotSweepAbort = false; return done(); }
       if (nextSeedV != null) seedPair(); else coarse();
@@ -4522,7 +4547,7 @@ function startPlotSweep(){
   });
 }
 // Builds limitFit exactly as finishLimit() does, from a plot-sweep point list.
-function finishPlotSweep(pts, limitV, capAtCeiling, sq, failure, t0){
+function finishPlotSweep(pts, limitV, capAtCeiling, sq, failure, t0, ceilingReason){
   // The coarse pass measures on a ~500-plant grid, so its bracketing sample can sit far
   // beyond the interpolated limit: at a fixed 2300 cm frontage it takes ~3500 cm of length
   // to add 500 plants. That sample is the evidence the crossing was computed from, not a
@@ -4543,7 +4568,9 @@ function finishPlotSweep(pts, limitV, capAtCeiling, sq, failure, t0){
   for (var j=0;j<order.length;j++) p.push(byN[order[j]]);
   if (!p.length){
     plotSweepNotice('Plot sweep failed: ' + ((failure && failure.reason) || 'no buildable plot'), true);
-    showPlotAfterSweep(); return;
+    showPlotAfterSweep();
+    if (BATCH) batchFinish(true);
+    return;
   }
   var peakCrop = 0, peakOut = 0, peakN = 0, peakPt = null;
   for (var k=0;k<p.length;k++) if (p[k].crop > peakCrop){
@@ -4561,22 +4588,27 @@ function finishPlotSweep(pts, limitV, capAtCeiling, sq, failure, t0){
               capN:p[p.length-1].n, capAtCeiling:!!capAtCeiling, ppsuLimit:LIMIT_PPSU,
               step:plotNStep, rows:0, nw:NW, families:families,
               plotMode:true, plotLimit:limitV, plotMax:PLOT_MAX,
-              plotFailure:failure || null};
+              plotFailure:failure || null,
+              ceilingReason: ceilingReason || null};
   sizeCachePut(limitFit);
-  logSweepMs = performance.now() - t0;
-  logSweepNow();
-  // Park the plot control on the peak plot so the timelines show that yard.
+  // Park the plot control on the absolute maximum, not the last fill sample.
   if (peakPt && peakPt.plot){
     PLOT_STATE.w = peakPt.plot.w; PLOT_STATE.l = peakPt.plot.l;
     var wEl = document.getElementById('plotW'), lEl = document.getElementById('plotL');
     if (wEl) wEl.value = String(PLOT_STATE.w);
     if (lEl) lEl.value = String(PLOT_STATE.l);
   }
+  // Draw the limit chart now; the final refresh below re-simulates the peak yard for the
+  // rest of the panel and can take minutes at 4F+SH.
+  renderLimitNow();
+  logSweepMs = performance.now() - t0;
+  logSweepNow();
   // Completion line last, so the post-sweep refresh cannot replace it with Simulating....
   showPlotAfterSweep();
-  plotSweepNotice('Plot sweep ' + p.length + '/' + p.length + ' plots \u00b7 limit ' +
-                  (limitV|0) + ' cm' + (capAtCeiling ? ' \u00b7 ceiling' : '') +
-                  (failure ? ' \u00b7 stopped: ' + failure.reason : ''), false, 2200);
+  plotSweepNotice('Plot sweep complete \u00b7 ' + p.length + ' plots \u00b7 limit ' +
+                  p[p.length-1].n + ' plants' +
+                  (capAtCeiling ? ' \u00b7 build ceiling' : '') +
+                  (failure ? ' \u00b7 failed: ' + failure.reason : ''), false, 2200);
   batchContinue();
 }
 function simLabelNow(){
@@ -4589,6 +4621,9 @@ function showPlotAfterSweep(){
   setBusy(false);
   skipStats = false;
   suppressPillOnce = true;      // the sweep's own completion line owns the pill
+  // A batch renders its final yard in batchFinish; per-task renders would block the
+  // dialog, log writes and the next task.
+  if (BATCH) return;
   refresh();
   if (window.__profile){ window.__profile.sim = logSweepMs; paintProfilePill(); }
 }
@@ -4659,6 +4694,26 @@ function famSig(smallAdd){
   p.push(advancedOn() ? ('adv:' + plotSig()) : ('simple:' + N + ':' + ROWS + ':' + COLS));
   return p.join('|');
 }
+// Completed Find Labor Limits fits, keyed by famSig(). One famFit is the currently
+// displayed fit; this keeps the others so switching plot/crop and coming back does not
+// re-run the eight simulations.
+var FAM_RESULT_CACHE = [], FAM_RESULT_CACHE_MAX = 16;
+function famCacheGet(key){
+  for (var i=0;i<FAM_RESULT_CACHE.length;i++)
+    if (FAM_RESULT_CACHE[i].key === key){
+      var hit = FAM_RESULT_CACHE.splice(i,1)[0];
+      FAM_RESULT_CACHE.unshift(hit);
+      return hit.fit;
+    }
+  return null;
+}
+function famCachePut(fit){
+  if (!fit || !fit.sig) return;
+  for (var i=FAM_RESULT_CACHE.length-1;i>=0;i--)
+    if (FAM_RESULT_CACHE[i].key === fit.sig) FAM_RESULT_CACHE.splice(i,1);
+  FAM_RESULT_CACHE.unshift({key:fit.sig, fit:fit});
+  while (FAM_RESULT_CACHE.length > FAM_RESULT_CACHE_MAX) FAM_RESULT_CACHE.pop();
+}
 async function startFamSweep(){
   if (famStarting) return;                        // log folder picker is open
   if (famRun){ stopFamSweep(true); return; }      // click again to stop
@@ -4666,28 +4721,37 @@ async function startFamSweep(){
     plotSweepNotice('Wait for the running sweep to finish.', true);
     return;
   }
-  keepAliveStart();
-  if (saveLogs && logWorthy() && !logDir){
-    famStarting = true;
-    await claimLogFolder();
-    famStarting = false;
-    if (!logDir) logNotice('run log off - no folder chosen, so nothing will be written', false);
-  }
   if (simTimer){ clearTimeout(simTimer); simTimer = null; }
   pullCfg();
   // Settle the layout BEFORE capturing the restore state: pullCfg() reads N from the
   // controls and applyLayout() derives ROWS/COLS from it, so a field edit still waiting on
   // the debounce would otherwise be captured as the old yard and restored over the new one.
   if (applyLayout(true) === false){
-    plotSweepNotice('This plot does not build, so there is no crew to measure.', true);
+    plotSweepNotice('This plot cannot be built, so there is no crew to measure.', true);
     return;
+  }
+  var smallAdd = SMALL_ADD;
+  // Cache-first: the plot, crop and fixed settings are all in famSig(), so a matching fit
+  // answers the same question and does not need the eight crew simulations again.
+  var famHit = famCacheGet(famSig(smallAdd));
+  if (famHit){
+    famFit = famHit;
+    refresh();
+    plotSweepNotice('Find Labor Limits: cached result \u00b7 '+famHit.pts.length+' points', false, 2600);
+    return;
+  }
+  keepAliveStart();
+  if (saveLogs && logWorthy() && !logDir){
+    famStarting = true;
+    await claimLogFolder();
+    famStarting = false;
+    if (!logDir) logNotice('Run log off \u2014 no folder chosen, so nothing will be written.', 'warn');
   }
   LIMIT_LOG_SETUP = logSetupNow();
   var shEl0 = document.getElementById('smallholding');
   var ymEl0 = document.getElementById('yieldMod');
   var small0 = !!(shEl0 && shEl0.checked);
   var ym0 = ymEl0 ? ymEl0.value : null;
-  var smallAdd = SMALL_ADD;
   // The sweep is HEADLESS: no control is toggled and no panel or layout is rebuilt per
   // point. NW and the YieldMod the Smallholding checkbox would have produced are derived
   // once, here, with the same rounding bumpYieldMod() uses. The arithmetic was checked
@@ -4731,7 +4795,7 @@ async function startFamSweep(){
   famAbort = false;
   skipStats = true;              // simulate() must not repaint the panel mid-sweep
   setBusy(true);
-  showProgress(true, 'Worker sweep 0/'+jobs.length);
+  showProgress(true, 'Worker sweep 0/'+jobs.length+' crews');
   wireLimitBtn();
   famStart(famRun);
 }
@@ -4919,7 +4983,7 @@ function famProgress(R){
   var pct = total ? Math.round(100 * got / total) : 100;
   var par = (R.mode === 'par' && simPoolSize > 1)
     ? ' \u00b7 ' + simPoolSize + ' threads in parallel' : '';
-  showProgress(true, 'Worker sweep ' + got + '/' + total + par + ' \u00b7 ' + pct + '% received');
+  showProgress(true, 'Worker sweep ' + got + '/' + total + ' crews' + par + ' \u00b7 ' + pct + '% received');
   document.title = TITLE_IDLE + ' ' + got + '/' + total + ' crews';
 }
 // Apply the 105% plateau rule AFTER the points exist. The old loop skipped a series' later
@@ -5039,6 +5103,7 @@ function finishFamSweep(stopped){
             sig:famSig(R.smallAdd), simLabel:R.simLabel,
             n:R.n, square:R.square, nwMin:pts[0].nw, nwMax:pts[pts.length-1].nw,
             risingAtMax:risingAtMax};
+  famCachePut(famFit);
   logLaborNow();
   skipStats = false;
   setBusy(false);
@@ -5132,17 +5197,19 @@ function finishLimit(){
   if (nnEl) nnEl.value = String(endN);
   if (nsEl) nsEl.value = String(endN);
   R.keep.N = endN;
+  // Draw the limit chart now, before the peak-yard page simulation below.
+  renderLimitNow();
   // The sweep is the long simulation, so its wall-clock is the figure worth reporting
   // and the one the log records - not any single simulate() call inside it.
   logSweepMs = performance.now() - R.t0;
+  // Start the CSV write before the restore/refresh; it only needs the sweep results and
+  // the setup captured at the start, not the restored page.
+  logSweepNow();
   stopLimitSweep(true);
   // After the restore, so refresh() has already overwritten __profile with its own
   // single-simulation timing; this puts the sweep figure in the sim slot on top, where
   // it stands until the next run genuinely replaces it.
   if (window.__profile){ window.__profile.sim = logSweepMs; paintProfilePill(); }
-  // A run that is not log-worthy, or a run the user did not ask to save, is simply not
-  // logged; no message for that.
-  logSweepNow();
   batchContinue();
 }
 // The sweep takes Setup and view as it stands - crop, rows, families, sim length,
@@ -5323,7 +5390,7 @@ function paintBatch(R){
     if (left < 0.2) left = 0.2;
     eta = ' \u00b7 ~'+(left < 10 ? left.toFixed(1) : Math.round(left))+'s left';
   }
-  showProgress(true, 'Performing Simulation Sweep '+R.got+'/'+R.pendTotal+
+  showProgress(true, 'Simple sweep '+R.got+'/'+R.pendTotal+
     ' \u00b7 '+simPoolSize+' threads in parallel \u00b7 '+pct+'% received'+eta);
   document.title = TITLE_IDLE+' '+R.got+'/'+R.pendTotal+eta;
 }
@@ -5408,10 +5475,63 @@ function dispatchBatch(R, list){
 }
 
 var sweepStarting = false;
+// Cache-first for Find Size Limit and for each Find Everything task. Pull the current
+// controls into CFG/PLOT_STATE and settle the layout exactly as the sweep would, then look
+// for a completed fit with the same signature. A hit needs no simulation.
+function limitCacheProbe(){
+  if (advancedOn()){
+    var sweepW = document.getElementById('plotW');
+    if (!sweepW || sweepW.disabled) return null;   // let startPlotSweep show the reason
+    plotClearPreset();
+    plotSyncFields();
+  }
+  pullCfg();
+  if (applyLayout(true) === false) return null;
+  return sizeCacheGet(limitSig());
+}
+function parkLimitFit(f){
+  var endN = Math.max(plantMin(), Math.min(plantCeil(), f.peakN));
+  if (advancedOn() && f.plotMode){
+    var peakPt = null;
+    for (var i=0;i<f.pts.length;i++)
+      if (f.pts[i].n === f.peakN){ peakPt = f.pts[i]; break; }
+    if (peakPt && peakPt.plot){
+      PLOT_STATE.w = peakPt.plot.w; PLOT_STATE.l = peakPt.plot.l;
+      var wEl = document.getElementById('plotW'), lEl = document.getElementById('plotL');
+      if (wEl) wEl.value = String(PLOT_STATE.w);
+      if (lEl) lEl.value = String(PLOT_STATE.l);
+    }
+  }
+  N = endN;
+  var nnEl = document.getElementById('nNum'), nsEl = document.getElementById('nSlider');
+  if (nnEl) nnEl.value = String(endN);
+  if (nsEl) nsEl.value = String(endN);
+}
+function useCachedLimitFit(f){
+  limitFit = f;
+  parkLimitFit(f);
+  renderLimitNow();
+  setBusy(false);
+  if (BATCH){
+    BATCH.cachedNow = true;
+    batchContinue();
+    return;
+  }
+  // The chart is already on screen; refresh the rest of the panel at the parked peak.
+  // Do not overwrite the profile's sweep time: this was a cache load, not a new sweep.
+  skipStats = false;
+  suppressPillOnce = true;
+  refresh();
+  plotSweepNotice('Find Size Limit: cached result \u00b7 '+f.pts.length+' points', false, 2600);
+}
 async function startLimitSweep(){
   if (limitRun){ stopLimitSweep(true); return; }   // click again to stop
   if (plotSweepRun){ plotSweepAbort = true; return; }
-  if (famRun){ plotSweepNotice('Wait for the worker sweep to finish.', true); return; }
+  if (famRun){ plotSweepNotice('Wait for the running sweep to finish.', true); return; }
+  if (sweepStarting) return;
+  if (simTimer){ clearTimeout(simTimer); simTimer = null; }
+  var cachedFit = limitCacheProbe();
+  if (cachedFit){ useCachedLimitFit(cachedFit); return; }
   if (advancedOn()){
     if (sweepStarting) return;
     if (saveLogs && logWorthy() && !logDir){
@@ -5419,7 +5539,7 @@ async function startLimitSweep(){
       await claimLogFolder();
       sweepStarting = false;
       if (!logDir)
-        logNotice('run log off - no folder chosen, so nothing will be written', false);
+        logNotice('Run log off \u2014 no folder chosen, so nothing will be written.', 'warn');
     }
     return startPlotSweep();
   }
@@ -5433,7 +5553,7 @@ async function startLimitSweep(){
   sweepStarting = true;
   if (saveLogs) await claimLogFolder();          // no permission prompt unless asked to save
   sweepStarting = false;
-  if (saveLogs && !logDir) logNotice('run log off - no folder chosen, so nothing will be written', false);
+  if (saveLogs && !logDir) logNotice('Run log off \u2014 no folder chosen, so nothing will be written.', 'warn');
   // The spinner fields refresh on a debounce, so a value typed just before this click may
   // still be waiting in simTimer. Apply the pending edit here instead of dropping it: the
   // sweep is about to simulate, and it must use the length the fields now show.
@@ -5466,7 +5586,7 @@ async function startLimitSweep(){
               seedChecked:false,
               phase:'c1', next:seedN, prev:seedN, prevPpsu:Infinity, curN:seedN,
               capN:0, capSet:false, capAtCeiling:false, below100:0, extrapFinal:false,
-              fillHi:0, fillLo:0, fillSide:1,
+              fillHi:0, fillLo:0, fillSide:1, fillT0:0, fillSims0:0,
                 seen:{}, data:{}, sims:0, total:0,
               t0:performance.now(), tMin:-1, tMax:0, pts:[],
               pend:0, pendTotal:0, got:0, gotMs:0, gotPlants:0, queue:null, parDone:false,
@@ -5532,7 +5652,9 @@ function stopLimitSweep(silent){
     // panel on the sweep's last plant count with no plot. Zeroing the timing takes
     // the synchronous branch in withProgress.
     lastSimMs = 0;
-    refresh();
+    // In a Find Everything batch the dialog is the display; the next task replaces the
+    // yard anyway and batchFinish renders the final one.
+    if (!BATCH) refresh();
   }
 }
 // One plant count per macrotask: setTimeout cannot fire while a simulation runs,
@@ -5560,6 +5682,8 @@ function sealLimit(R, capN, atCeiling){
   // so a higher count measured on the way up cannot survive as the answer.
   R.pts = R.pts.filter(function(q){ return q.n <= R.capN; });
   R.total = limitSweepTotal(R);
+  R.fillT0 = performance.now();
+  R.fillSims0 = R.sims;
   R.phase = 'fill';
   // The limit is fixed, so the entire remaining list is known before a single one of
   // them runs. Hand the whole thing to the pool in one go.
@@ -5622,7 +5746,7 @@ function limitStep(){
       R.prev = R.lo; R.prevPpsu = 100; R.next = R.lo; R.curN = R.lo;
       R.below100 = 0; R.extrapFinal = false;
       R.seedStage = 0; R.seedCrop = null;
-      showProgress(true, 'Finding scan limit '+R.lo+' \u00b7 seed missed, restarting');
+      showProgress(true, 'Seed missed \u2014 restarting scan from '+R.lo);
       setTimeout(limitStep, 0);
       return;
     }
@@ -5712,12 +5836,12 @@ function limitStep(){
   // there is no knowing how many counts are left.
   // Once the crossing fixes the limit, the remaining work is the sweep, so the pill
   // counts steps against an exact total and can afford an ETA.
-  showProgress(true, (R.capSet ? 'Performing Simulation Sweep '+done+'/'+R.total
+  var eta = etaText(R, limitRemaining(R));
+  showProgress(true, (R.capSet ? 'Simple sweep '+done+'/'+R.total
                                 : 'Finding scan limit '+R.curN)+
-                   ' \u00b7 '+R.phase+
                    ' \u00b7 PPSU '+(R.lastPpsu==null?'?':R.lastPpsu.toFixed(0))+'%'+
                    (R.capSet ? ' \u00b7 limit '+R.capN : '')+
-                   etaText(R, limitRemaining(R)));
+                   (eta ? ' \u00b7'+eta : ''));
   setTitleSweep(R);
   setTimeout(limitStep, 0);
 }
@@ -5860,11 +5984,11 @@ var logDir = null;          // FileSystemDirectoryHandle for the folder that hol
 var saveLogs = false;
 var LIMIT_LOG_SETUP = null;   // setup/view captured at sweep start for the CSV filename
 // Advanced plot sweep: target plant-count spacing between two SIMULATED points. The sweep
-// walks the plot axis in 10 cm steps (no 100 cm floor any more) and simulates at the
-// available plant count closest to last + this, so the curve is spaced in plants rather than
-// in centimetres. Fixed at 10: the spinner was removed (2026-11-16) because the constructor
-// only offers discrete counts, and 10 already takes every count it can produce. Simple mode
-// uses LIMIT_STEP = 10 for its own plant sweep.
+// walks the plot axis on the 100 cm Edge grid and simulates at the available plant count
+// closest to last + this, so the curve is spaced in plants rather than in centimetres.
+// Fixed at 10: the spinner was removed (2026-11-16) because the constructor only offers
+// discrete counts, and 10 already takes every count it can produce. Simple mode uses
+// LIMIT_STEP = 10 for its own plant sweep.
 var plotNStep = 10;
 var logSweepMs = 0;         // wall-clock of the sweep that just finished
 // The (Plants) columns are the count at each optimum; the (Veg /yr) columns are what the
@@ -6196,12 +6320,15 @@ function sortCsvRows(rows){
   });
 }
 async function writeNamedCsv(filename, header, rows){
-  if (!logDir) return {ok:false, msg:'run log off - no folder chosen'};
+  var t0 = performance.now();
+  if (!logDir) return {ok:false, msg:'run log off - no folder chosen', ms:0};
   try {
     if (typeof logDir.queryPermission === 'function'){
       var perm = await logDir.queryPermission({mode:'readwrite'});
       if (perm !== 'granted') perm = await logDir.requestPermission({mode:'readwrite'});
-      if (perm !== 'granted') return {ok:false, msg:'folder is read-only'};
+      if (perm !== 'granted') return {ok:false,
+        msg:'Log folder is read-only \u2014 pick it again and choose Read/Write.',
+        ms:performance.now()-t0};
     }
     var headerLine = header.join(',');
     var sub = await logDir.getDirectoryHandle('log', {create:true});
@@ -6221,11 +6348,34 @@ async function writeNamedCsv(filename, header, rows){
     var w = await h.createWritable();
     await w.write([headerLine].concat(data).join('\n') + '\n');
     await w.close();
-    return {ok:true, msg:'wrote log\\'+name+' ('+(rows ? rows.length : 0)+
-                         ' row'+(rows && rows.length === 1 ? '' : 's')+')'};
+    return {ok:true, ms:performance.now()-t0,
+            msg:'Saved to log\\'+name+' ('+(rows ? rows.length : 0)+
+                ' row'+(rows && rows.length === 1 ? '' : 's')+')'};
   } catch (e){
-    return {ok:false, msg:'log write failed: '+((e && e.name) ? (e.name+': '+(e.message||e)) : e)};
+    return {ok:false, ms:performance.now()-t0,
+            msg:'Log write failed: '+((e && e.name) ? (e.name+': '+(e.message||e)) : e)};
   }
+}
+// Appends are serialized: two tasks finishing close together must not read the same file
+// and overwrite each other. The chain also lets each write report its own duration.
+var LOG_WRITE_CHAIN = Promise.resolve();
+function queueLogWrite(filename, header, rows){
+  LOG_WRITE_CHAIN = LOG_WRITE_CHAIN.then(function(){
+    // Name the write when it actually starts, not when it is queued: serialized writes
+    // otherwise let "Writing B..." appear before "Saved A...".
+    logNotice('Writing '+filename+'\u2026', false);
+    return writeNamedCsv(filename, header, rows);
+  }).then(function(r){
+    logNotice(r.msg + (r.ms != null ? ' \u00b7 ' + Math.round(r.ms) + ' ms' : ''), !r.ok);
+    if (!r.ok) console.warn('[run log] '+r.msg);
+    return r;
+  }, function(e){
+    var m = 'Log write failed: ' + ((e && e.message) ? e.message : e);
+    logNotice(m, true);
+    console.warn('[run log] '+m);
+    return {ok:false, msg:m};
+  });
+  return LOG_WRITE_CHAIN;
 }
 function sizeLogRow(){
   var f = limitFit;
@@ -6349,40 +6499,42 @@ function logSweepNow(){
   if (!saveLogs || !logWorthy() || !logDir || !limitFit || !LIMIT_LOG_SETUP) return;
   var filename = logFilename('SizeLimits', LIMIT_LOG_SETUP);
   var row = sizeLogRow();
-  writeNamedCsv(filename, SIZE_LOG_HEADER, [row]).then(function(r){
-    logNotice(r.msg, !r.ok);
-    if (!r.ok) console.warn('[run log] '+r.msg);
-  });
+  queueLogWrite(filename, SIZE_LOG_HEADER, [row]);
 }
 function logLaborNow(){
   if (!saveLogs || !logWorthy() || !logDir || !famFit || !LIMIT_LOG_SETUP) return;
   var rows = laborLogRows();
   if (!rows.length) return;
   var filename = logFilename('LaborLimits', LIMIT_LOG_SETUP);
-  writeNamedCsv(filename, LABOR_LOG_HEADER, rows).then(function(r){
-    logNotice(r.msg, !r.ok);
-    if (!r.ok) console.warn('[run log] '+r.msg);
-  });
+  queueLogWrite(filename, LABOR_LOG_HEADER, rows);
 }
 // Somewhere quiet, so a write that fails says so. A silent failure is indistinguishable
 // from a broken log, which is exactly how the first version of this went unnoticed.
+// `bad`: false = green success, true = red failure, 'warn' = amber warning.
 function logNotice(msg, bad){
+  // Inside Find Everything, mirror into the dialog's notice strip. The global toast is
+  // still created below (above the modal) so a scrolled task list cannot hide it.
+  if (BATCH && BATCH.ui && BATCH.ui.notice) BATCH.ui.notice(msg, bad);
   var d = document.getElementById('logToast');
   if (!d){
     d = document.createElement('div'); d.id = 'logToast';
-    // Sits above the progress pill (same right edge, bottom 14) so a "wrote ..." banner
-    // can never cover the sweep's progress.
-    d.style.cssText = 'position:fixed;right:14px;bottom:74px;z-index:10000;max-width:430px;'
+    // Above the progress pill and above the Find Everything modal, so a saved-log
+    // banner is never hidden by either.
+    d.style.cssText = 'position:fixed;right:14px;bottom:74px;z-index:10080;max-width:430px;'
       + 'padding:8px 12px;border-radius:4px;font:12px/1.45 system-ui,Arial,sans-serif;'
       + 'box-shadow:0 2px 10px rgba(0,0,0,.2)';
     document.body.appendChild(d);
   }
-  d.style.background = bad ? '#fdecec' : '#eef7ee';
-  d.style.color       = bad ? '#a11'    : '#265';
-  d.style.border      = '1px solid ' + (bad ? '#e3b4b4' : '#b6d7b6');
+  var warn = bad === 'warn';
+  d.style.zIndex = '10080';
+  d.style.background = warn ? '#fff7e3' : (bad ? '#fdecec' : '#eef7ee');
+  d.style.color      = warn ? '#8a5a00' : (bad ? '#a11'    : '#265');
+  d.style.border     = '1px solid ' +
+    (warn ? '#e6cf9e' : (bad ? '#e3b4b4' : '#b6d7b6'));
   d.textContent = msg;
   clearTimeout(logNotice.t);
-  logNotice.t = setTimeout(function(){ if (d.parentNode) d.remove(); }, bad ? 15000 : 5000);
+  logNotice.t = setTimeout(function(){ if (d.parentNode) d.remove(); },
+    warn ? 10000 : (bad ? 15000 : 5000));
 }
 // The plot lives inside the stats panel, under the per-year table, so it is
 // rebuilt by stats() whenever the panel is. Plain SVG: the page has no chart
@@ -6604,7 +6756,10 @@ function limitCumChart(months, W, H){
 function turnHistBlock(){
   TURN_HIST_LIVE = '<span style="color:#777">Move the mouse over the plot to see the '+
                    'spot-turnover histogram.</span>';
-  return '<div id="turnHist" style="flex:0 0 205px;border:1px solid #b9b9b2;border-radius:3px;background:#fbfbf9;'+
+  // flex:0 0 auto, NOT 205px: this box lives in a column flex container, so a flex-basis
+  // would become a fixed HEIGHT. The 205px column width comes from the parent; the card
+  // should be exactly as tall as its header plus the 118 px bar SVG.
+  return '<div id="turnHist" style="flex:0 0 auto;border:1px solid #b9b9b2;border-radius:3px;background:#fbfbf9;'+
          'padding:7px 9px;font:11.5px/1.55 Consolas,monospace;color:#333;white-space:normal">'+
          TURN_HIST_LIVE+'</div>';
 }
@@ -7021,50 +7176,74 @@ function regionFit(pts, advanced){
     var peakP = pts[0];
     for (var pp=1; pp<m; pp++) if (pts[pp].crop > peakP.crop) peakP = pts[pp];
     var peakArea = peakP.plot.area;
-    function landOf(q){
+    function landRaw(q){
       if (!q.plot || !(q.plot.area > 0) || !(peakArea > 0)) return null;
       return (q.crop / q.plot.area) / (peakP.crop / peakArea);
     }
+    // Whole-percent RLE for the argmin/argmax choices, matching the chart and CSV.
+    // Comparisons are exact on these integers, so 133.2% and 133.4% are both 133% and
+    // the first point wins a tie. The >=100% qualification stays on the raw value.
+    function landPct(q){
+      var v = landRaw(q);
+      return (v == null) ? null : Math.round(v * 100);
+    }
     var pleMin = null, pleMinArea = Infinity;
     for (var a1=0; a1<m; a1++){
-      var lv1 = landOf(pts[a1]);
+      var lv1 = landRaw(pts[a1]);
       if (lv1 != null && lv1 >= 1 - 1e-9 && pts[a1].plot.area < pleMinArea){
         pleMinArea = pts[a1].plot.area; pleMin = pts[a1].n;
       }
     }
     var pleMax = null, pleMaxLand = -Infinity;
     for (var a2=0; a2<m; a2++){
-      var lv2 = landOf(pts[a2]);
-      if (lv2 != null && lv2 > pleMaxLand + 1e-12){ pleMaxLand = lv2; pleMax = pts[a2].n; }
+      var lv2 = landPct(pts[a2]);
+      if (lv2 != null && lv2 > pleMaxLand){ pleMaxLand = lv2; pleMax = pts[a2].n; }
     }
     if (pleMin == null) pleMin = pts[0].n;
     if (pleMax == null) pleMax = peakP.n;
-    // GLLE min: from PLE Max, find the first larger plot whose WPSU is at least
-    // the WPSU at PLE Max. Then GLLE max is the highest Relative Land Efficiency from there
-    // through Abs Max.
+    // GLLE min: the highest WPSU reached from PLE Max up to Abs Max sets the UPPER bound
+    // of the trough search. The first larger plot at that maximum is the bound, not
+    // automatically Zone 2 Min. Within [PLE Max, that bound], inclusive, the lowest
+    // Relative Land Efficiency is Zone 2 Min; first point wins a tie.
     var peakIdx = 0, pleMaxIdx = 0;
     for (var b0=0; b0<m; b0++){
       if (pts[b0] === peakP) peakIdx = b0;
       if (pts[b0].n === pleMax) pleMaxIdx = b0;
     }
     var wpsuAtPle = pts[pleMaxIdx].wpsuPct;
-    var gleMinIdx = -1;
+    var upperIdx = -1;
     if (wpsuAtPle != null){
+      // The recovery target is the highest WPSU reached from Zone 1 Max up to Abs Max,
+      // not merely the WPSU at Zone 1 Max. The first larger plot at that maximum ends
+      // the trough.
+      var wpsuMax = wpsuAtPle;
+      for (var b1=pleMaxIdx+1; b1<=peakIdx; b1++){
+        var wm = pts[b1].wpsuPct;
+        if (wm != null && wm > wpsuMax) wpsuMax = wm;
+      }
       for (var b2=pleMaxIdx+1; b2<=peakIdx; b2++){
         var wv = pts[b2].wpsuPct;
-        if (wv != null && wv >= wpsuAtPle - 1e-9){ gleMinIdx = b2; break; }
+        if (wv != null && wv >= wpsuMax - 1e-9){ upperIdx = b2; break; }
       }
     }
-    if (gleMinIdx < 0) gleMinIdx = -1;
+    var gleMinIdx = -1;
+    if (upperIdx >= 0){
+      var minLand = null;
+      for (var b4=pleMaxIdx; b4<=upperIdx; b4++){
+        var lv4 = landPct(pts[b4]);
+        if (lv4 == null) continue;
+        if (minLand === null || lv4 < minLand){ minLand = lv4; gleMinIdx = b4; }
+      }
+    }
     var gleMin = null, gleMax = null;
     if (gleMinIdx >= 0 && gleMinIdx < peakIdx){
       gleMin = pts[gleMinIdx].n;
       gleMax = gleMin;
-      var gMaxLand = landOf(pts[gleMinIdx]);
+      var gMaxLand = landPct(pts[gleMinIdx]);
       if (gMaxLand == null) gMaxLand = -Infinity;
       for (var b3=gleMinIdx+1; b3<=peakIdx; b3++){
-        var lv3 = landOf(pts[b3]);
-        if (lv3 != null && lv3 > gMaxLand + 1e-12){ gMaxLand = lv3; gleMax = pts[b3].n; }
+        var lv3 = landPct(pts[b3]);
+        if (lv3 != null && lv3 > gMaxLand){ gMaxLand = lv3; gleMax = pts[b3].n; }
       }
       // A valid Zone 2 needs a real span; a single point is not a zone.
       if (gleMax === gleMin){ gleMin = null; gleMax = null; }
@@ -7214,6 +7393,15 @@ function rightAxisLayout(hasScores){
           scoreAxis:scoreAxis, scoreTick:scoreTick, scoreLbl:scoreLbl, scoreTitle:scoreTitle,
           mR:right ? right + 12 : 30};
 }
+// Draw the Find Size Limits chart from limitFit immediately. The chart only needs the fit,
+// not the full peak-yard simulation that the final refresh runs for the stats/timelines.
+function renderLimitNow(){
+  if (!limitFit) return;
+  var w = document.getElementById('limitWrap');
+  if (!w) return;
+  w.innerHTML = limitFitBlock();
+  wirePlotGrip(); wirePlotMouse(); wireLimitBtn(); wireSeriesBoxes();
+}
 function limitFitBlock(){
   // A curve measured under different settings answers a different question.
   // Compared against the CURRENT settings, including the Make Square box: the
@@ -7292,6 +7480,8 @@ var scoreAxisColor = advancedOn()
   : '#6d4c41';
   var pw = W - mL - mR, ph = H - mT - mB;
   var lo = pts[0].n, hi = pts[pts.length-1].n;
+  // Keep the last measured point off the secondary y-axis: 50 plants of right headroom.
+  hi += LIMIT_XMARGIN;
 var outMax = 0;
   for (var i=0;i<pts.length;i++){
     if (pts[i].crop > outMax) outMax = pts[i].crop;
@@ -7390,9 +7580,27 @@ var outMax = 0;
     '<text x="'+hx+'" y="20" font-size="17" font-weight="bold" fill="#333">Find Size Limits'+
     (function(){
       if (!limitFit.plotMode) return '';
-      if (limitFit.square) return ' (Multiple Frontages, Multiple Lengths)';
-      var fw0 = (pts[0] && pts[0].plot) ? pts[0].plot.w : '';
-      return ' (Frontage=' + fw0 + ', Multiple Lengths)';
+      // The parenthetical describes the measured sweep in actual plot dimensions:
+      //   square   -> Squares F & L from <min side> to <max side>
+      //   rectangle-> Rectangles F=<fixed frontage>, L=<min length> to <max length>
+      // stepCm is 100 and Edge builds are whole metres, so these are exact.
+      var vlo = Infinity, vhi = -Infinity, fw = null;
+      for (var i=0;i<pts.length;i++){
+        var pl = pts[i].plot;
+        if (!pl) continue;
+        if (fw == null && pl.w != null) fw = pl.w;
+        var d = limitFit.square ? pl.w : pl.l;
+        if (d != null){
+          if (d < vlo) vlo = d;
+          if (d > vhi) vhi = d;
+        }
+      }
+      if (!isFinite(vlo) || !isFinite(vhi)) return '';
+      vlo = Math.round(vlo); vhi = Math.round(vhi);
+      if (limitFit.square)
+        return ' (Squares F &amp; L from '+vlo+' to '+vhi+')';
+      if (fw == null) return '';
+      return ' (Rectangles F='+Math.round(fw)+', L='+vlo+' to '+vhi+')';
     })()+'</text>'+
     parmSvg;
   // The legend lives INSIDE the plot: a row of swatches above the grid, wrapping
@@ -7401,7 +7609,7 @@ var outMax = 0;
   // colour and a flat swatch cannot say that.
   // Only the five plotted series are keyed: the shaded regions and the Absolute Max line
   // are named by the labels on the plot itself, so a swatch for them only repeated it.
-  var LEG = [[cropColor,'Output, '+cropName+'/yr (left): box = spread over years, dot = mean']];
+  var LEG = [[cropColor,'Output, '+cropName+'/yr (left): box = spread over years, dot = mean, solid line joins the means']];
   if (SERIES.ppsu)     LEG.push(['line','Peak Plant Spot Utilization% (solid)']);
   if (SERIES.wpsu)     LEG.push(['line','Winter Plant Spot Utilization % (dashed)']);
   if (SERIES.turn)     LEG.push(['line','Avg Plant Spot Turnover /yr', '#00838f']);
@@ -7727,7 +7935,7 @@ var outMax = 0;
   var absStart = HG ? (HG.rayEnd != null ? HG.rayEnd : HG.pleEnd) : null;
   var absGain = absStart != null ? segStat(pts, absStart, limitFit.peakN).gain : 0;
   var absV = (limitFit.peakN > 0 && NW) ? perWorker(absGain) : '';
-  regimeLabels.push({ t:'Abs Max',
+  regimeLabels.push({ t: limitPeakAtCeiling(limitFit) ? 'Abs Max *' : 'Abs Max',
                       lines: advZones
                         ? ['Ext Cost '+(extPct(limitFit.peakN) || '--'),
                            seedCostText(limitFit.peakN),
@@ -7774,16 +7982,19 @@ var outMax = 0;
   // is never absent when the pointer is outside the graph.
   s += '<line id="refLine" x1="'+X(N).toFixed(1)+'" y1="'+mT+'" x2="'+X(N).toFixed(1)+
        '" y2="'+(mT+ph)+'" stroke="#333" stroke-width="1.3" stroke-dasharray="3 3"/>';
-  // Output and turnover are drawn as markers only, NOT as joined lines. The scan
-  // measures a coarse grid in most of the range, so a connecting path would draw a
-  // straight slope across hundreds of plants that were never measured and read as if
-  // they were. The gaps are the honest part. Output carries a box plot per count; Peak
-  // Plant Spot % stays joined: it is there for shape, and the dense region around the
-  // peak is contiguous.
+  // The Output mean is joined with a solid line, matching the Find Labor Limits plot.
+  // Every fill point is a measured plot step and the coarse bracket sample beyond the
+  // limit is dropped, so the line runs through measured means rather than inventing a
+  // slope across unmeasured counts. It is drawn first, under the PPSU curves and the
+  // boxes, so those stay legible. Turnover is a joined line only; its markers would add
+  // noise without saying anything the shape does not.
   // Clogging is deliberately not plotted. It shares the 0-100% axis with Peak Plant
   // Spot %, sits an order of magnitude lower across the whole range, and flattens on
   // the same curve - it reads as a second PPSU line and says nothing the per-year
   // table does not already carry in numbers.
+  if (pts.length > 1)
+    s += '<path d="'+path('crop', YL)+'" fill="none" stroke="'+cropColor+
+         '" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>';
   if (SERIES.ppsu)
     s += '<path d="'+path('ppsuPct', YR)+'" fill="none" stroke="#1a1a1a" stroke-width="1.5"/>';
   if (SERIES.wpsu)
@@ -7794,11 +8005,9 @@ var outMax = 0;
   // the same mean, and only the box tells them apart. Years with too few values to have a
   // distribution (one qualifying year) fall back to the plain marker.
   //
-  // Boxes are drawn as markers rather than a joined path, for the same reason the rest of
-  // the plot avoids connecting lines: the scan measures a coarse grid across much of the
-  // range, and a line would imply a straight slope through counts never measured.
-  // Widths are capped and shrink where points crowd, so a dense region reads as a band of
-  // boxes rather than a solid black block.
+  // Boxes are drawn as markers on top of the mean line: the box carries the spread, the
+  // line carries the trend. Widths are capped and shrink where points crowd, so a dense
+  // region reads as a band of boxes rather than a solid block.
   var BW = 15, MINB = 2.2;
   var spacing = (pts.length > 1) ? Math.abs(X(pts[1].n) - X(pts[0].n)) : Infinity;
   var boxW = Math.max(MINB, Math.min(BW, spacing*0.8));
@@ -8003,12 +8212,22 @@ var outMax = 0;
             if (adv) return (pct != null ? pct+'%' : '--%')+' of the Plot Area';
             return (limitFit.peakN>0?Math.round(100*n/limitFit.peakN):0)+'% of the number of plants';
           }
+          var absWarn = '';
+          if (limitPeakAtCeiling(limitFit)){
+            absWarn = '<div style="margin-top:3px;color:#a11">'+
+              '<b>Warning: the true Absolute Max may be larger.</b> '+
+              (limitFit.ceilingReason
+                ? 'The burgage plot constructor refused the next larger plot ('+
+                  limitFit.ceilingReason+'), so it could not be simulated. '
+                : 'The scan reached its ceiling, so larger plots were not simulated. ')+
+              'The value shown is the best measured within the buildable/scan range.</div>';
+          }
           var out = '<li><b>Absolute Max Size '+sizeLabel(limitFit.peakN)+'</b>, output '+
             '<b style="color:'+cropColor+'">'+limitFit.peakCrop+' '+cropName+'/yr</b>. '+
             'The largest possible '+(adv?'plot':'plant count')+' for '+fam+' famil'+(fam>1?'ies':'y')+
             ' ('+nw+' worker'+(nw>1?'s':'')+'), beyond which more plants no longer leads to '+
             'more vegetables. Labor is the bottleneck. The best use of labor but not the best '+
-            'use of land or seed money.</li>';
+            'use of land or seed money.'+absWarn+'</li>';
           if (hg){
             var plePct = sizePct(hg.pleEnd), glePct = sizePct(hg.rayEnd);
             var hasZone2 = hg.rayStart != null && hg.rayEnd != null;
@@ -8041,9 +8260,17 @@ var outMax = 0;
         })()+'</ul>'+
        (limitFit.bracketed ? '' : (limitFit.capAtCeiling
            ? '<b>Peak Plant Spot Utilization never fell to '+limitFit.ppsuLimit+
-             '% before the scan ceiling, so this is not a limit</b> - only the best count measured.'
+             '% before the scan ceiling, so this is not a limit</b> - only the best count measured.'+
+             (limitFit.ceilingReason
+               ? ' The next plot could not be built ('+limitFit.ceilingReason+
+                 '), so the scan could not continue further.'
+               : '')
            : '<b>The best count sits on the '+limitFit.ppsuLimit+
              '% Peak Plant Spot Utilization limit, so the maximum may lie further out.</b>'))+
+       (limitPeakAtCeiling(limitFit)
+         ? '<div style="margin-top:4px;color:#a11"><b>Abs Max may be larger:</b> the next plot '+
+           'could not be simulated'+
+           (limitFit.ceilingReason ? ' ('+limitFit.ceilingReason+')' : '')+'.</div>' : '')+
       '<div style="margin-top:4px">The Output boxes are the spread of the per-year figure over the run\'s own qualifying years '+
       '(whole years only, Y1 excluded) &mdash; box is the interquartile range, the bar inside it the median, the dot the mean, '+
       'and the whiskers the lowest and highest year. Whiskers span the measured range rather than 1.5&times;IQR because a run has too few years for outlier rejection to mean anything.</div></div></div>';
@@ -8388,7 +8615,7 @@ function famLimitBlock(){
     '<div style="flex:0 0 205px;display:flex;flex-direction:column;gap:8px">'+
     '<div id="famTip" style="border:1px solid #b9b9b2;border-radius:3px;background:#fbfbf9;'+
     'padding:7px 9px;font:11.5px/1.55 Consolas,monospace;color:#333;white-space:nowrap;min-height:74px"></div>'+
-    '<div id="famHist" style="flex:0 0 205px;border:1px solid #b9b9b2;border-radius:3px;background:#fbfbf9;'+
+    '<div id="famHist" style="flex:0 0 auto;border:1px solid #b9b9b2;border-radius:3px;background:#fbfbf9;'+
     'padding:7px 9px;font:11.5px/1.55 Consolas,monospace;color:#333;white-space:normal">'+
     FAM_HIST_LIVE+'</div></div></div>';
   // Panel notes: one Family Limit per series, then each series' own 105% stop. The no-SH
@@ -8419,7 +8646,7 @@ function famLimitBlock(){
 // simulate again. Entries are invalidated when the settings signature or plot mode changes,
 // and evicted oldest-first beyond LIMIT_CLICK_CACHE_MAX.
 var LIMIT_CLICK_CACHE = [], LIMIT_CLICK_CACHE_MAX = 12;
-var SIZE_RESULT_CACHE = [], SIZE_RESULT_CACHE_MAX = 16;
+var SIZE_RESULT_CACHE = [], SIZE_RESULT_CACHE_MAX = 64;
 var SIZE_CACHE_FUND_SIG = '', LIMIT_CLICK_PENDING = null, LIMIT_CLICK_RESTORE = null;
 var BATCH = null;
 var EVERYTHING_FAMS = [1,2,3,4];
@@ -8442,25 +8669,12 @@ function sizeCachePut(fit){
   while (SIZE_RESULT_CACHE.length > SIZE_RESULT_CACHE_MAX) SIZE_RESULT_CACHE.pop();
 }
 function sizeCacheSync(){
-  var fund = sizeFundSig();
-  if (fund === SIZE_CACHE_FUND_SIG) return fund;
-  // Find Everything switches crops, families and Smallholding on purpose. Those are all
-  // part of each result's own key, so keep every cached entry and never prompt mid-batch;
-  // restoring the original setup at the end returns this signature to its stored value.
-  if (BATCH) return fund;
-  var had = SIZE_RESULT_CACHE.length > 0 || LIMIT_CLICK_CACHE.length > 0;
-  SIZE_CACHE_FUND_SIG = fund;
-  if (!had) return fund;
-  var clear = true;
-  try {
-    if (window.confirm)
-      clear = window.confirm('Changing the settings will clear the cached Find Size Limit results and clicked runs. Clear them?');
-  } catch (e){ clear = true; }
-  if (clear){
-    SIZE_RESULT_CACHE.length = 0;
-    LIMIT_CLICK_CACHE.length = 0;
-  }
-  return fund;
+  // Results are keyed by the full limitSig()/famSig(), so a settings change only makes
+  // them non-matching, not invalid. Keep them: switching back should reuse the finished
+  // measurement instead of prompting to destroy it. The bounded LRU caches evict the
+  // oldest entries as new ones arrive.
+  SIZE_CACHE_FUND_SIG = sizeFundSig();
+  return SIZE_CACHE_FUND_SIG;
 }
 function limitClickSigSync(){ return sizeCacheSync(); }
 function limitClickKey(q){
@@ -8578,6 +8792,9 @@ function wirePlotMouse(){
   var mR = rightAxisLayout(hasScores).mR;
   var pw = W - mL - mR, ph = H - mT - mB;
   var lo = pts[0].n, hi = pts[pts.length-1].n;
+  // Same right headroom as limitFitBlock(): without it the pointer maps to a smaller N
+  // than the marker under it, and the error grows toward the right edge.
+  hi += LIMIT_XMARGIN;
   // Simple-mode Plant Score readout (Advanced has it in the Burgage plot card only
   // when the curve existed; it is removed there in v11).
   var peakPlant = 0;
@@ -8792,12 +9009,50 @@ function everythingTasks(){
   }
   return out;
 }
+function everythingPlan(tasks, crops){
+  var plan = [];
+  for (var c=0;c<crops.length;c++)
+    for (var i=0;i<tasks.length;i++)
+      plan.push({crop:crops[c], fam:tasks[i].fam, small:tasks[i].small});
+  return plan;
+}
+function setAppInert(on){
+  var kids = document.body.children;
+  for (var i=0;i<kids.length;i++){
+    var el = kids[i];
+    if (!el || el.id === 'everythingDlg') continue;
+    var tag = el.tagName;
+    if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'LINK' || tag === 'META') continue;
+    if (on){
+      if (!el.hasAttribute('inert')) el.setAttribute('inert','');
+    } else {
+      el.removeAttribute('inert');
+    }
+  }
+}
+function fmtBatchDuration(ms){
+  var s = Math.max(0, Math.round(ms/1000));
+  if (s < 60) return s+'s';
+  var m = Math.floor(s/60), r = s % 60;
+  return m+'m '+(r<10?'0':'')+r+'s';
+}
+// True only when the best measured crop is at the outermost measured plot. A ceiling with
+// an interior peak is bracketed; the Abs Max warning would be false there.
+function limitPeakAtCeiling(f){
+  if (!f || !f.capAtCeiling || !f.pts || !f.pts.length) return false;
+  var last = f.pts[f.pts.length-1];
+  return !!(last && f.peakN >= last.n);
+}
 function openEverythingDialog(){
   if (BATCH || limitRun || plotSweepRun || famRun) return;
   var why = findLimitBlockReason();
   if (why){ plotSweepNotice(why, true); return; }
   var old = document.getElementById('everythingDlg');
-  if (old) old.remove();
+  if (old){
+    old.remove();
+    setAppInert(false);
+    document.body.style.overflow = '';
+  }
   var tasks = everythingTasks();
   var cropList = [];
   for (var ck in CROP_NAME) if (Object.prototype.hasOwnProperty.call(CROP_NAME, ck)) cropList.push(+ck);
@@ -8824,27 +9079,46 @@ function openEverythingDialog(){
       ' ('+(t.fam*(t.small?3:2))+' workers)</label>';
   }).join('');
   box.innerHTML =
-    '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px">'+
-      '<b style="font-size:15px">Find Everything</b>'+
+    '<div id="everythingHead" style="display:flex;justify-content:space-between;align-items:center;gap:10px;'+
+      'position:sticky;top:0;background:#fff;z-index:1;padding-bottom:6px;border-bottom:1px solid #eee">'+
+      '<b id="everythingTitle" style="font-size:15px">Find Everything</b>'+
       '<span><button id="everythingGo" type="button" style="font-weight:bold">Go</button> '+
       '<button id="everythingCancel" type="button">Cancel</button></span></div>'+
-    '<div class="hint" style="margin:8px 0 6px">Run Find Size Limit for every number of '+
-    'Families with and without Smallholding.</div>'+
-    '<div style="font-size:12px;color:#555;margin-bottom:8px">Mode <b>'+mode+
-    '</b> &middot; Make Square <b>'+(sq?'on':'off')+'</b> &middot; Save logs <b>'+
-    (saveLogs?'ON':'OFF')+'</b>'+(saveLogs?'':' &middot; no CSV will be written')+'</div>'+
-    '<div style="margin:6px 0 2px"><b>Crops</b> '+
-    '<span class="hint">(applies to every task)</span></div>'+
-    '<div id="everythingCrops" style="margin-bottom:4px">'+cropBoxes+
-      '<label style="display:inline-block;margin:2px 0 2px 10px;white-space:nowrap;font-weight:bold">'+
-      '<input type="checkbox" id="everythingCropAll" checked '+
-      'style="vertical-align:-2px;margin-right:5px">All</label></div>'+
-    '<div id="everythingCount" class="hint" style="margin-bottom:8px"></div>'+
-    '<div style="margin:6px 0 2px"><b>Tasks</b></div>'+
-    rows+
-    '<div id="everythingErr" style="display:none;color:#a11;font-size:12px;margin-top:6px"></div>';
+    '<div id="everythingNotice" style="display:none;margin:6px 0 0;padding:6px 9px;border-radius:4px;'+
+      'font-size:12px;line-height:1.4"></div>'+
+    '<div id="everythingSetup">'+
+      '<div class="hint" style="margin:8px 0 6px">Run Find Size Limit for every number of '+
+      'Families with and without Smallholding.</div>'+
+      '<div style="font-size:12px;color:#555;margin-bottom:8px">Mode <b>'+mode+
+      '</b> &middot; Make Square <b>'+(sq?'on':'off')+'</b> &middot; Save logs <b>'+
+      (saveLogs?'ON':'OFF')+'</b>'+(saveLogs?'':' &middot; no CSV will be written')+'</div>'+
+      '<div style="margin:6px 0 2px"><b>Crops</b> '+
+      '<span class="hint">(applies to every task)</span></div>'+
+      '<div id="everythingCrops" style="margin-bottom:4px">'+cropBoxes+
+        '<label style="display:inline-block;margin:2px 0 2px 10px;white-space:nowrap;font-weight:bold">'+
+        '<input type="checkbox" id="everythingCropAll" checked '+
+        'style="vertical-align:-2px;margin-right:5px">All</label></div>'+
+      '<div id="everythingCount" class="hint" style="margin-bottom:8px"></div>'+
+      '<div style="margin:6px 0 2px"><b>Tasks</b></div>'+
+      rows+
+      '<div id="everythingErr" style="display:none;color:#a11;font-size:12px;margin-top:6px"></div>'+
+    '</div>'+
+    '<div id="everythingRun" style="display:none">'+
+      '<div id="everythingRunHead" class="hint" style="margin:8px 0 6px"></div>'+
+      '<div id="everythingList"></div>'+
+      '<div class="hint" style="margin-top:8px">The app stays locked while this runs. Cancel stops the batch.</div>'+
+    '</div>';
   veil.appendChild(box); document.body.appendChild(veil);
-  function close(){ if (veil.parentNode) veil.remove(); }
+  setAppInert(true);
+  var oldOverflow = document.body.style.overflow;
+  document.body.style.overflow = 'hidden';
+  var running = false;
+  function close(){
+    if (running) return;
+    if (veil.parentNode) veil.remove();
+    setAppInert(false);
+    document.body.style.overflow = oldOverflow;
+  }
   veil.onclick = function(ev){ if (ev.target === veil) close(); };
   var cropEls = box.querySelectorAll('.everythingCrop');
   var taskEls = box.querySelectorAll('.everythingTask');
@@ -8868,7 +9142,8 @@ function openEverythingDialog(){
     updateCount();
   };
   updateCount();
-  document.getElementById('everythingCancel').onclick = close;
+  var cancelBtn = document.getElementById('everythingCancel');
+  cancelBtn.onclick = close;
   document.getElementById('everythingGo').onclick = function(){
     var sel = [], crops = [], err = document.getElementById('everythingErr');
     for (var i=0;i<taskEls.length;i++)
@@ -8880,20 +9155,133 @@ function openEverythingDialog(){
       err.style.display = 'block';
       return;
     }
-    close();
-    startEverythingBatch(sel, crops);
+    var plan = everythingPlan(sel, crops);
+    running = true;
+    document.getElementById('everythingSetup').style.display = 'none';
+    document.getElementById('everythingGo').style.display = 'none';
+    document.getElementById('everythingRun').style.display = 'block';
+    var list = document.getElementById('everythingList');
+    list.innerHTML = plan.map(function(t){
+      return '<div class="feRow" style="display:flex;justify-content:space-between;gap:10px;'+
+        'padding:3px 0;border-bottom:1px solid #eee">'+
+        '<span>'+CROP_NAME[t.crop]+' &middot; '+t.fam+' famil'+(t.fam>1?'ies':'y')+
+        (t.small?' + Smallholding':'')+'</span>'+
+        '<span class="feStat" style="color:#777;white-space:nowrap">Pending</span></div>';
+    }).join('');
+    var feRows = list.querySelectorAll('.feRow');
+    var feStats = list.querySelectorAll('.feStat');
+    var head = document.getElementById('everythingRunHead');
+    var ui = {
+      start: function(idx, est){
+        var st = feStats[idx], row = feRows[idx];
+        if (st){
+          st.textContent = 'In progress \u00b7 ETA '+
+            (est > 0 ? '~'+fmtBatchDuration(Math.max(1000, est))+' left' : 'estimating\u2026');
+          st.style.color = '#b26a00';
+        }
+        if (row && row.scrollIntoView) row.scrollIntoView({block:'nearest'});
+        if (head) head.textContent = 'Running '+(idx+1)+'/'+plan.length+' \u00b7 starting\u2026';
+      },
+      tick: function(idx, text, started, total, elapsedMs, cancelling){
+        if (cancelling){
+          if (head) head.textContent = 'Cancelling\u2026 \u00b7 waiting for the current simulation';
+          if (idx >= 0 && feStats[idx]){
+            feStats[idx].textContent = 'Cancelling\u2026';
+            feStats[idx].style.color = '#a11';
+          }
+          return;
+        }
+        if (idx >= 0 && feStats[idx]){
+          feStats[idx].textContent = text || 'In progress\u2026';
+          feStats[idx].style.color = '#b26a00';
+        }
+        if (head) head.textContent = 'Running '+started+'/'+total+
+          ' \u00b7 elapsed '+fmtBatchDuration(elapsedMs);
+      },
+      done: function(idx, durMs, count, elapsedMs, note){
+        if (feStats[idx]){
+          feStats[idx].textContent = 'Completed in '+
+            fmtBatchDuration(Math.max(1000, durMs))+(note || '');
+          feStats[idx].style.color = '#2a7a2a';
+        }
+        if (head) head.textContent = 'Task '+(idx+1)+'/'+count+
+          ' done \u00b7 elapsed '+fmtBatchDuration(elapsedMs);
+      },
+      cached: function(idx, count, elapsedMs){
+        if (feStats[idx]){
+          feStats[idx].textContent = 'Cached';
+          feStats[idx].style.color = '#2a7a2a';
+        }
+        if (head) head.textContent = 'Cached '+(idx+1)+'/'+count+
+          ' \u00b7 elapsed '+fmtBatchDuration(elapsedMs);
+      },
+      finish: function(kind, currentRow, started, total, elapsedMs, cachedCount){
+        if (kind !== 'done' && currentRow >= 0 && feStats[currentRow]){
+          feStats[currentRow].textContent = kind === 'cancelled' ? 'Cancelled' : 'Failed';
+          feStats[currentRow].style.color = '#a11';
+        }
+        for (var i2=0;i2<feStats.length;i2++){
+          if (feStats[i2].textContent === 'Pending'){
+            feStats[i2].textContent = kind === 'done' ? '-' : 'Skipped';
+            feStats[i2].style.color = '#999';
+          }
+        }
+        if (head) head.textContent = (kind === 'done'
+          ? 'Finished '+total+'/'+total+' in '+fmtBatchDuration(elapsedMs)
+          : (kind === 'cancelled' ? 'Cancelled' : 'Failed')+' after '+started+'/'+total+
+            ' \u00b7 '+fmtBatchDuration(elapsedMs))+
+          (cachedCount ? ' \u00b7 '+cachedCount+' cached' : '');
+        var title = document.getElementById('everythingTitle');
+        if (title) title.textContent = kind === 'done' ? 'Find Everything \u2014 finished' :
+          (kind === 'cancelled' ? 'Find Everything \u2014 cancelled' : 'Find Everything \u2014 failed');
+        cancelBtn.textContent = 'Close';
+        cancelBtn.disabled = false;
+        cancelBtn.onclick = close;
+        running = false;
+      },
+      canceling: function(){
+        cancelBtn.disabled = true;
+        cancelBtn.textContent = 'Cancelling\u2026';
+        if (head) head.textContent = 'Cancelling\u2026';
+        var idx = BATCH ? BATCH.currentRow : -1;
+        if (idx >= 0 && feStats[idx]){
+          feStats[idx].textContent = 'Cancelling\u2026';
+          feStats[idx].style.color = '#a11';
+        }
+      },
+      notice: function(msg, bad){
+        var el = document.getElementById('everythingNotice');
+        if (!el) return;
+        var warn = bad === 'warn';
+        el.textContent = msg;
+        el.style.display = 'block';
+        el.style.background = warn ? '#fff7e3' : (bad ? '#fdecec' : '#eef7ee');
+        el.style.color = warn ? '#8a5a00' : (bad ? '#a11' : '#265');
+        el.style.border = '1px solid ' +
+          (warn ? '#e6cf9e' : (bad ? '#e3b4b4' : '#b6d7b6'));
+        clearTimeout(ui._noticeT);
+        ui._noticeT = setTimeout(function(){
+          if (el.parentNode) el.style.display = 'none';
+        }, warn ? 10000 : (bad ? 15000 : 5000));
+      }
+    };
+    cancelBtn.textContent = 'Cancel';
+    cancelBtn.disabled = false;
+    cancelBtn.onclick = cancelEverythingBatch;
+    startEverythingBatch(sel, crops, plan, ui);
+    if (!BATCH) ui.finish('failed', -1, 0, plan.length, 0);
   };
 }
-async function startEverythingBatch(tasks, crops){
+async function startEverythingBatch(tasks, crops, plan, ui){
   if (BATCH || !tasks || !tasks.length || !crops || !crops.length) return;
   if (limitRun || plotSweepRun || famRun) return;
-  var plan = [];
-  for (var c=0;c<crops.length;c++)
-    for (var i=0;i<tasks.length;i++)
-      plan.push({crop:crops[c], fam:tasks[i].fam, small:tasks[i].small});
+  plan = plan || everythingPlan(tasks, crops);
   var shEl = document.getElementById('smallholding'), ymEl = document.getElementById('yieldMod');
   var csEl = document.getElementById('cropSelect'), gtEl = document.getElementById('growT');
   BATCH = {tasks:tasks, plan:plan, i:0, count:plan.length,
+           ui:ui || null, canceled:false, t0:performance.now(),
+           taskStart:0, taskEstimate:0, currentRow:-1, durations:[], etaTimer:null,
+           cachedNow:false, cachedCount:0,
            origFam:document.getElementById('nFamilies').value,
            origSmall:!!(shEl && shEl.checked),
            origYM:ymEl ? ymEl.value : null,
@@ -8910,22 +9298,134 @@ async function startEverythingBatch(tasks, crops){
   if (csEl) csEl.disabled = true;
   if (gtEl) gtEl.disabled = true;
   wireLimitBtn();
+  if (BATCH.ui) showProgress(false);
+  if (BATCH.ui) BATCH.etaTimer = setInterval(batchTick, 1000);
   if (saveLogs && logWorthy() && !logDir){
     await claimLogFolder();
     if (!BATCH) return;
     if (!logDir){
       BATCH.noLog = true;
       saveLogs = false;
-      logNotice('Find Everything: no log folder selected, so CSVs will not be written.', true);
+      logNotice('Find Everything: no log folder selected, so CSVs will not be written.', 'warn');
     }
   }
   batchNext();
 }
+var FE_DUR_KEY = 'mltc_fe_durations_v1';
+var FE_DURATIONS = {};
+try { FE_DURATIONS = JSON.parse(localStorage.getItem(FE_DUR_KEY) || '{}') || {}; }
+catch (e){ FE_DURATIONS = {}; }
+function everythingKey(t){
+  // Running-batch key: crew size and Smallholding. Crop-aware history lives in
+  // FE_DURATIONS below.
+  return t.fam+'|'+(t.small?1:0);
+}
+function feDurPrefix(t){
+  return (advancedOn()?'adv':'simple')+'|'+t.crop+'|'+t.fam+'|'+(t.small?1:0)+'|';
+}
+function feDurKey(t, simDays){
+  return feDurPrefix(t)+simDays;
+}
+function estimateTaskMs(t){
+  if (!BATCH) return 60000;
+  // Exact same task (mode, crop, crew, sim length) from a previous batch.
+  var exact = feDurKey(t, CFG.simDays);
+  if (FE_DURATIONS[exact]) return FE_DURATIONS[exact];
+  // Same task at a different sim length: average those.
+  var prefix = feDurPrefix(t), sum = 0, count = 0, k;
+  for (k in FE_DURATIONS)
+    if (Object.prototype.hasOwnProperty.call(FE_DURATIONS, k) && k.indexOf(prefix) === 0){
+      sum += FE_DURATIONS[k]; count++;
+    }
+  if (count) return sum / count;
+  // Current batch, same crew.
+  var key = everythingKey(t), i;
+  for (i=BATCH.durations.length-1;i>=0;i--)
+    if (BATCH.durations[i].key === key) return BATCH.durations[i].ms;
+  if (BATCH.durations.length){
+    var n = Math.min(3, BATCH.durations.length), s2 = 0;
+    for (i=BATCH.durations.length-n;i<BATCH.durations.length;i++) s2 += BATCH.durations[i].ms;
+    return s2 / n;
+  }
+  // First ever run of this task: a deliberately conservative placeholder.
+  return Math.max(15000, logSweepMs || 60000);
+}
+function batchSweepEtaMs(){
+  var now = performance.now();
+  // Advanced fill: jobs completed / total and the fill's own clock.
+  if (plotSweepJobs && plotSweepJobs.kind === 'fill' &&
+      plotSweepJobs.got > 0 && plotSweepJobs.total > plotSweepJobs.got){
+    return (now - plotSweepJobs.t0) / plotSweepJobs.got *
+           (plotSweepJobs.total - plotSweepJobs.got);
+  }
+  // Simple: the inward fill has a known total and runs on the worker pool. Use observed
+  // fill throughput, not per-simulation time x remaining, which ignores the parallelism.
+  if (limitRun && limitRun.capSet && limitRun.total > limitRun.sims){
+    var start = limitRun.fillT0 || limitRun.t0;
+    var done = limitRun.sims - (limitRun.fillSims0 || 0);
+    if (done > 0) return ((now - start) / done) * (limitRun.total - limitRun.sims);
+  }
+  return null;
+}
+function batchTick(){
+  if (!BATCH || !BATCH.ui) return;
+  var b = BATCH, now = performance.now();
+  var el = b.taskStart ? now - b.taskStart : 0;
+  var live = batchSweepEtaMs();
+  var text;
+  if (b.canceled) text = 'Cancelling\u2026';
+  else if (live != null)
+    text = 'In progress \u00b7 ETA '+fmtBatchDuration(live)+' left';
+  else if (b.taskStart && b.taskEstimate && el < b.taskEstimate)
+    text = 'In progress \u00b7 ETA ~'+fmtBatchDuration(b.taskEstimate-el)+' left';
+  else if (b.taskStart){
+    var coarse = (plotSweepRun && !(plotSweepJobs && plotSweepJobs.kind === 'fill')) ||
+                 (limitRun && !limitRun.capSet);
+    text = 'In progress \u00b7 '+(coarse ? 'coarse scan \u00b7 ' : '')+
+           fmtBatchDuration(el)+' elapsed';
+  } else text = 'In progress\u2026';
+  b.ui.tick(b.currentRow, text, b.i, b.count, now - b.t0, !!b.canceled);
+}
+function batchTaskDone(){
+  if (!BATCH || BATCH.currentRow < 0) return;
+  var b = BATCH, idx = b.currentRow;
+  var cached = !!b.cachedNow;
+  b.cachedNow = false;
+  b.currentRow = -1;
+  if (cached){
+    b.cachedCount++;
+    if (b.ui && b.ui.cached) b.ui.cached(idx, b.count, performance.now() - b.t0);
+    return;
+  }
+  var dur = Math.max(0, performance.now() - b.taskStart);
+  var t = b.plan[idx];
+  b.durations.push({key: everythingKey(t), ms: dur});
+  // Persist the real duration by mode + crop + crew + sim length. This is what stops
+  // Cabbage 3F SH from inheriting a short beetroot task's estimate in a later batch.
+  try {
+    FE_DURATIONS[feDurKey(t, CFG.simDays)] = dur;
+    var keys = Object.keys(FE_DURATIONS);
+    if (keys.length > 80) delete FE_DURATIONS[keys[0]];
+    localStorage.setItem(FE_DUR_KEY, JSON.stringify(FE_DURATIONS));
+  } catch (e){}
+  var note = '';
+  var fit = limitFit;
+  if (limitPeakAtCeiling(fit)) note += ' \u00b7 Abs Max may be larger';
+  if (fit && (!fit.hinge || fit.pts.length < 10)) note += ' \u00b7 no valid fit';
+  if (b.ui) b.ui.done(idx, dur, b.count, performance.now() - b.t0, note);
+}
 function batchNext(){
   if (!BATCH) return;
-  if (BATCH.i >= BATCH.plan.length){ batchFinish(false); return; }
-  var t = BATCH.plan[BATCH.i++];
   var b = BATCH;
+  if (b.canceled){ batchFinish(true); return; }
+  if (b.i >= b.plan.length){ batchFinish(false); return; }
+  var idx = b.i++;
+  var t = b.plan[idx];
+  b.currentRow = idx;
+  b.cachedNow = false;
+  b.taskStart = performance.now();
+  b.taskEstimate = estimateTaskMs(t);
+  if (b.ui) b.ui.start(idx, b.taskEstimate);
   if (b.origPlot && advancedOn()){
     PLOT_STATE.w = b.origPlot.w; PLOT_STATE.l = b.origPlot.l;
     PLOT_STATE.mode = b.origPlot.mode; PLOT_STATE.preset = b.origPlot.preset;
@@ -8943,9 +9443,11 @@ function batchNext(){
   setSmallholding(!!t.small, SMALL_ADD);
   pullCfg();
   if (applyLayout(true) === false){ batchFinish(true); return; }
-  showProgress(true, 'Find Everything '+BATCH.i+'/'+BATCH.count+' \u00b7 '+
-    (CROP_NAME[t.crop] || ('crop '+t.crop)) + ' \u00b7 '+
-    t.fam+' famil'+(t.fam>1?'ies':'y')+(t.small?' + Smallholding':''));
+  if (!b.ui){
+    showProgress(true, 'Find Everything '+b.i+'/'+b.count+' \u00b7 '+
+      (CROP_NAME[t.crop] || ('crop '+t.crop)) + ' \u00b7 '+
+      t.fam+' famil'+(t.fam>1?'ies':'y')+(t.small?' + Smallholding':''));
+  }
   try {
     var p = startLimitSweep();
     if (p && p.catch) p.catch(function(){ batchFinish(true); });
@@ -8953,49 +9455,73 @@ function batchNext(){
 }
 function batchContinue(){
   if (!BATCH) return;
+  if (BATCH.canceled){ batchFinish(true); return; }
+  batchTaskDone();
   setTimeout(function(){ batchNext(); }, 0);
+}
+function cancelEverythingBatch(){
+  if (!BATCH || BATCH.canceled) return;
+  BATCH.canceled = true;
+  if (BATCH.ui) BATCH.ui.canceling();
+  if (limitRun){ stopLimitSweep(true); batchFinish(true); return; }
+  if (plotSweepRun){
+    plotSweepAbort = true;
+    var J = plotSweepJobs;
+    if (J && J.kind === 'fill'){
+      J.noMore = true;
+      var drop = J.queue.length;
+      J.queue.length = 0;
+      J.pend = Math.max(0, J.pend - drop);
+      // All queued jobs were dropped and none is in flight: finish now.
+      if (J.pend <= 0){
+        plotSweepJobs = null;
+        var cb = J.onDone; J.onDone = null;
+        if (cb) cb(J.results || [], J.failed);
+      }
+    }
+    return;
+  }
+  batchFinish(true);
 }
 function batchFinish(failed){
   if (!BATCH) return;
   var b = BATCH; BATCH = null;
-  var shEl = document.getElementById('smallholding'), ymEl = document.getElementById('yieldMod');
-  document.getElementById('nFamilies').value = String(b.origFam);
-  setSmallholding(!!b.origSmall, SMALL_ADD);
-  if (ymEl && b.origYM !== null) ymEl.value = b.origYM;
+  if (b.etaTimer){ clearInterval(b.etaTimer); b.etaTimer = null; }
+  // Keep the last task's setup. A normal Find Size Limit ends on the measured optimum,
+  // not on the pre-sweep yard; the batch follows that rule instead of restoring the
+  // user's starting crop/family/plot and re-simulating it.
   var am = document.getElementById('advancedMode'); if (am) am.disabled = false;
   var ms = document.getElementById('makeSquare'); if (ms) ms.disabled = false;
   var csEl = document.getElementById('cropSelect'), gtEl = document.getElementById('growT');
-  if (csEl){ csEl.disabled = false; if (b.origCropSel !== null) csEl.value = b.origCropSel; }
-  if (gtEl){ gtEl.disabled = false; if (b.origGrowT !== null) gtEl.value = b.origGrowT; }
-  if (b.origPlot && advancedOn()){
-    PLOT_STATE.w = b.origPlot.w; PLOT_STATE.l = b.origPlot.l;
-    PLOT_STATE.mode = b.origPlot.mode; PLOT_STATE.preset = b.origPlot.preset;
-    PLOT_STATE.square = b.origPlot.square;
-    PLOT_STATE.corners = b.origPlot.corners ? b.origPlot.corners.map(function(q){return q.slice();}) : null;
-    var pw = document.getElementById('plotW'), pl = document.getElementById('plotL');
-    if (pw) pw.value = String(PLOT_STATE.w);
-    if (pl) pl.value = String(PLOT_STATE.l);
-    plotSyncFields();
-  }
-  if (b.origN !== null){
-    var nn = document.getElementById('nNum'); if (nn) nn.value = b.origN;
-  }
-  if (b.origNSlider !== null){
-    var ns = document.getElementById('nSlider'); if (ns) ns.value = b.origNSlider;
-  }
+  if (csEl) csEl.disabled = false;
+  if (gtEl) gtEl.disabled = false;
   if (b.saveLogs0 !== saveLogs){
     saveLogs = b.saveLogs0;
     var scb = document.getElementById('saveLogs');
     if (scb) scb.checked = saveLogs;
   }
   pullCfg();
+  // The batch only changes crops, families and Smallholding, all of which are part of each
+  // result's key. Keep the cache's fundamental signature in step with the last task so the
+  // post-batch refresh cannot prompt to clear valid results.
+  SIZE_CACHE_FUND_SIG = sizeFundSig();
   limitFit = sizeCacheGet(limitSig()) || null;
   lastSimMs = 0;
   wireLimitBtn();
-  refresh();
-  showProgress(true, failed ? 'Find Everything stopped' :
-    'Find Everything finished \u00b7 '+b.count+' runs');
-  setTimeout(function(){ showProgress(false); }, 2400);
+  var kind = b.canceled ? 'cancelled' : (failed ? 'failed' : 'done');
+  var elapsed = performance.now() - b.t0;
+  if (b.ui){
+    // Report completion before rendering the last yard; the final refresh can be a long
+    // page-thread simulation and must not hold the Cancel -> Close transition hostage.
+    showProgress(false);
+    b.ui.finish(kind, b.currentRow, b.i, b.count, elapsed, b.cachedCount);
+    afterPaint(function(){ refresh(); });
+  } else {
+    refresh();
+    showProgress(true, kind === 'done' ? 'Find Everything finished \u00b7 '+b.count+' runs' :
+      (kind === 'cancelled' ? 'Find Everything cancelled' : 'Find Everything failed'));
+    setTimeout(function(){ showProgress(false); }, 2400);
+  }
 }
 function wireLimitBtn(){
   var b = document.getElementById('findLimitBtn');
@@ -9012,7 +9538,7 @@ function wireLimitBtn(){
       saveLogs = false;
       var cur = document.getElementById('saveLogs');
       if (cur) cur.checked = false;
-      logNotice('Save logs is off: no folder was chosen.', true);
+      logNotice('Logging off \u2014 no folder was chosen.', 'warn');
     });
   };
   if (b){
@@ -10620,12 +11146,17 @@ function setTitleSweep(R){
   var s = TITLE_IDLE+' '+R.sims+(R.capSet ? '/'+R.total : '');
   document.title = s + etaText(R, limitRemaining(R));
 }
-function showProgress(on, txt){
+function showProgress(on, txt, spin){
   var el = document.getElementById('simProgress');
   if (!el) return;
+  // While the Find Everything dialog is up, it is the status display; the old pill is
+  // behind the modal and would reappear after Close. on=false still hides any old pill.
+  if (on && BATCH && BATCH.ui) return;
   // Always write the text: showing the pill with no text would flash whatever the
   // last run left there (a finished sweep leaves its last step in place).
   document.getElementById('simProgressTxt').textContent = (on ? (txt || 'Simulating\u2026') : '');
+  var sp = el.querySelector('.spin');
+  if (sp) sp.style.display = (spin === false ? 'none' : '');
   el.style.display = on ? 'flex' : 'none';
 }
 // Run heavy synchronous work only after the browser has had a chance to paint the pill
@@ -10654,18 +11185,18 @@ function withProgress(fn){
   var quietPill = suppressPillOnce; suppressPillOnce = false;
   if (!quietPill) showProgress(true);
   setBusy(true);
-  requestAnimationFrame(function(){
-    setTimeout(function(){
-      var t0 = performance.now();
-      try { fn(); }
-      finally {
-        lastSimMs = performance.now() - t0;
-        simRunning = false;
-        if (!quietPill) showProgress(false);
-        setBusy(false);
-        if (refreshPending){ refreshPending = false; runFull(); }
-      }
-    }, 0);
+  // afterPaint has a timer fallback, so a hidden tab (where rAF is paused) still starts
+  // the final post-sweep render instead of waiting for the user to return.
+  afterPaint(function(){
+    var t0 = performance.now();
+    try { fn(); }
+    finally {
+      lastSimMs = performance.now() - t0;
+      simRunning = false;
+      if (!quietPill) showProgress(false);
+      setBusy(false);
+      if (refreshPending){ refreshPending = false; runFull(); }
+    }
   });
 }
 function runFull(){
@@ -10817,22 +11348,11 @@ document.getElementById('makeSquare').addEventListener('change', function(){
     if (!amEl) return;
     amEl.addEventListener('change', function(){
       var nextAdv = amEl.checked;
-      // A stored sweep belongs to the algorithm that measured it. Switching algorithms
-      // must not silently keep a plot the new layout never measured.
-      var shownLimit = !!(limitFit && limitFit.pts && limitFit.pts.length &&
-                          limitFit.sig === limitSig());
-      var shownFam = !!(famFit && famFit.pts && famFit.pts.length &&
-                        famFit.sig === famSig());
-      if (nextAdv !== advancedOn() && (shownLimit || shownFam)){
-        if (!window.confirm('Changing the burgage plot algorithm will clear stored simulation data.')){
-          amEl.checked = !nextAdv;   // cancel: leave the mode and the stored data alone
-          return;
-        }
+      // Cached fits are keyed by mode; switching algorithms only hides the current
+      // display. Do not destroy the cache: switching back should reuse the measurement.
+      if (nextAdv !== advancedOn()){
         limitFit = null;
         famFit = null;
-        LIMIT_CLICK_CACHE.length = 0;
-        SIZE_RESULT_CACHE.length = 0;
-        SIZE_CACHE_FUND_SIG = '';
         LIMIT_CLICK_RESTORE = null;
         LIMIT_CLICK_PENDING = null;
       }

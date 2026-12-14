@@ -1,8 +1,7 @@
 {
-  "id": "KGV-0.8.117-f76002c9",
+  "id": "G-0.8.117-f76002c9",
   "idRecipe": "fnv1a32 over UTF-8 of the compact JSON of {gameVersion, simulation, crops} with object keys sorted and no whitespace",
   "gameVersion": "0.8.117",
-
   "simulation": {
     "dayTickSeconds": 40,
     "plowSeconds": 5.905,
@@ -15,10 +14,21 @@
     "winterGrowthPenaltyPercent": 20,
     "smallholdingAdditiveMultiplier": 0.2
   },
-
   "crops": {
-    "beetroots": { "growTicks": 70, "baseYieldPer100Plants": 6, "seedCostRW": 20 },
-    "carrots":   { "growTicks": 98, "baseYieldPer100Plants": 9, "seedCostRW": 32 },
-    "cabbages":  { "growTicks": 126, "baseYieldPer100Plants": 12, "seedCostRW": 48 }
+    "beetroots": {
+      "growTicks": 70,
+      "baseYieldPer100Plants": 6,
+      "seedCostRW": 20
+    },
+    "carrots": {
+      "growTicks": 98,
+      "baseYieldPer100Plants": 9,
+      "seedCostRW": 32
+    },
+    "cabbages": {
+      "growTicks": 126,
+      "baseYieldPer100Plants": 12,
+      "seedCostRW": 48
+    }
   }
 }

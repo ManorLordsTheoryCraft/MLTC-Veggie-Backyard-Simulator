@@ -1,0 +1,6 @@
+{
+  "schema": 1,
+  "generated": "2026-12-15T00:09:43+08:00",
+  "note": "Readonly reference logs. Files are CSV named <setup>__G<kgv8>__E<eng8>.csv; copied into a workspace only when the engine stamp matches.",
+  "files": []
+}

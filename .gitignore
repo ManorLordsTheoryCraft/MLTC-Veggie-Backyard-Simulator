@@ -8,3 +8,7 @@
 !defaultGameVariables.json
 !SimEngine.json
 !simulationNotes.json
+!logs/
+!logs/**
+!cache/
+!cache/**

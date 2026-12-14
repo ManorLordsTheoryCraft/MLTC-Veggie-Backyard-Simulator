@@ -1,6 +1,19 @@
 {
   "schema": 1,
-  "generated": "2026-12-15T00:09:43+08:00",
+  "generated": "2026-12-15T00:47:19+08:00",
   "note": "Readonly reference cache. Files are JSONL named <setup>__G<kgv8>__E<eng8>.jsonl; the page validates both stamps before use.",
-  "files": []
+  "files": [
+    {
+      "name": "SizeLimits_v0.8.117_Adv-Square_YM115-RF15-5-RW3-5_7y__Gf76002c9__E21cef934.jsonl",
+      "bytes": 793650,
+      "sha256": "10afc8b4d6496e4ba27c26aed530b81c89dad8cd6fc6999f177851cb773db4e3",
+      "entries": 24,
+      "kgv": [
+        "G-0.8.117-f76002c9"
+      ],
+      "eng": [
+        "E-21cef934"
+      ]
+    }
+  ]
 }

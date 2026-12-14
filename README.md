@@ -2,4 +2,4 @@
 Mechanistic simulation of the vegetable backyard from the Manor Lords game.
 
 URL:
-https://manorlordstheorycraft.github.io/Manor-Lords-Veggie-Backyard-Simulator/
+https://manorlordstheorycraft.github.io/MLTC-Veggie-Backyard-Simulator/

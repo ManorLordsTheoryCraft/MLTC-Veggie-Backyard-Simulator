@@ -1,0 +1,97 @@
+{
+  "summary": "Simulation considerations",
+  "gameVersion": "0.8.117",
+  "intro": "These are all the considerations made in the modelling of the simulation to make it as true to the game as possible.",
+  "columns": [
+    "Variable",
+    "Impact",
+    "How it works in game",
+    "How it is simulated"
+  ],
+  "rows": [
+    {
+      "variable": "Workers",
+      "impact": "Neutral",
+      "game": "There are 2 backyard workers per family (Wife, Son). Husband never does any backyard work, but will finally do so if plot is a Smallholding (Origin perk), making it 3 workers per family.",
+      "simulated": "Exactly"
+    },
+    {
+      "variable": "Bamberg Smallholders",
+      "impact": "Positive",
+      "game": "Three backyard workers per family, +0.2 additive modifier",
+      "simulated": "Exactly. Note that higher efficiency increases veggie output per plant Harvested but also triggers more walking (see Veg Yield Formula and Return loot to Shed)."
+    },
+    {
+      "variable": "Time",
+      "impact": "Neutral",
+      "game": "At 1x speed, a calendar day ticks over every 40 seconds. Plant Growth progresses via calendar day ticks and will need a fixed number of ticks to be ready for harvest (which varies per crop). Every other action (plowing, sowing, walking, putting a basket down at the shed etc) progress in realtime via each action's respective animation time. These variables can be found in the Key Game Variables section.",
+      "simulated": "Exactly"
+    },
+    {
+      "variable": "Plant Spot Cycling",
+      "impact": "Neutral",
+      "game": "An empty plant spot must be Plowed, only then can it be Sowed, only then can it Grow, only then can it be Harvested.",
+      "simulated": "Exactly. In the simulator, a plant spot finishing a full cycle is referred to as a Turnover, and a spot can have multiple cycles a year referred to as Turnover Rate."
+    },
+    {
+      "variable": "Task Scheduling and Priority",
+      "impact": "Neutral",
+      "game": "In the veggie plot, tasks can come from either the House itself or any Plant Spot. Workers can fulfill those tasks. Game engine handles the assignment based on task and worker availability according to rules. From highest task priority to lowest: A worker holding a basket of veggie must go to the shed to drop it off. If there is a burgage chore (refuel/re-water) one backyard worker must step away from the backyard to do it. A plant spot that is ready to harvest must be harvested. A spot that is Plowed but not Sown must be Sown. A spot that is unPlowed must be Plowed. If there are multiple plant spot tasks at the same priority, the closest available free worker will be assigned. Last and lowest priority is an outside job like the family's assigned job, guiding an ox, getting a drink, going to pray, etc. If no plot tasks are available, an outside task may be assigned to the worker (go to Church, Tavern, or production building to assist the Husband in the outside job).",
+      "simulated": "All exactly, except outside tasks. Outside tasks pulling workers away is not simulated. The assumption is the plot will always have more work than workers or that the family is assigned to dummy jobs like Corpse Pit. If your plot is small and families have outside job assignments, you may see reduced veggie output performance as workers get called away during lax periods and are missing or late to return as soon as veggie tasks become available."
+    },
+    {
+      "variable": "No foresight and no reassignment on dispatch rule",
+      "impact": "Negative",
+      "game": "A worker that is assigned a task must finish the task before becoming available for new assignment. This includes tasks some distance away that will have to walk to. That worker will not be reassigned a nearer, closer, even if it is higher in priority than the current task. The scheduler also cannot see into the future to optimize assignments for walking time. One example of a Negative outcome of this rule in veggie plots is Plant Spots finishing Growth at one end of a plot while the workers are trying to finish Plowing/Sowing at the other end. When just one Plant Spot turns ready for Harvest, the next free worker will be assigned to Harvest it, and when done be immediately called back to the other side to re-attend to spots that need Plowing/Sowing. While walking back, another Plant Spot may then become ready to Harvest, but the worker is neither held back to wait for such events nor be called back until the Plowing/Sowing action just assigned is completed. Since neither workers nor the scheduler predict the future, this leads to the emergent phenomenon of the ping-pong effect of workers running back and forth across the entire backyard cycling through Harvest and Plowing/Sowing tasks. Also, if no more backyard tasks are available (e.g. all spots already Plowed, Sowed and Growing but none ready for Harvest), they become liable to be assigned to leave the plot for low priority outside tasks. Once assigned to leave, they will go do that first, even if some plant spots suddenly become available to Harvest a split second later.",
+      "simulated": "Exactly"
+    },
+    {
+      "variable": "Veg Yield Formula and Return loot to Shed",
+      "impact": "Negative",
+      "game": "Not every harvested plant yields a vegetable. At backyard creation the yield formula Y = round(number of plants * YieldMod * BaseYieldPer100Plants / 100) determines how many plant spots are Golden (my terminology); symmetric index-1 dithering picks which spots. Harvesting a Golden Plant makes a basket appear and immediately assigns an overriding maximum-priority task to return to the shed and drop it off before any new task can be assigned. A worker doing a string of Harvests can therefore be interrupted by these return trips. Higher efficiency raises the vegetables gained per harvested plant, but it also creates more Golden spots, so return trips to the shed become more frequent; the extra walking mutes the actual output gain. This applies generally to any increase in YieldMod, not only to Smallholders. The return-loot mechanic was reintroduced in 0.8.078 and significantly impacts production.",
+      "simulated": "Exactly. See Golden Plants for the fixed Golden status and dithering; the forced return trip and shed queue are simulated. Higher YieldMod is not a pure output multiplier because the additional Golden loot also increases return-to-shed walking."
+    },
+    {
+      "variable": "Clogging",
+      "impact": "Negative",
+      "game": "A veggie shed has capacity to hold only 1 person acting at a time. For large family plots, multiple workers may clog at the shed while waiting for the current active one to drop their loot. Granary workers have a very long animation time when unloading a shed and can also clog it.",
+      "simulated": "Approximate. Backyard worker clogging themselves at the shed is simulated via first-in-first-out (FIFO). After some additional study, the impact has been determined to be negligible (<1% negative impact to veggie output, not a big issue compared to Fruit backyards which have a restrictive 30-day window in a year to finish all Harvest activity). Granary workers adding to the Clogging phenomenon is NOT SIMULATED--too many variables to account for--number of granaries, number of granary workers, how many of them have carts, how far away the granaries are etc. Assume that in real games, Clogging from granary workers have negative impact <2% for veggie output."
+    },
+    {
+      "variable": "Golden Plants",
+      "impact": "Probably Neutral",
+      "game": "Not every harvested plant yields a vegetable. Certain plant spots are Golden; the yield formula (see Veg Yield Formula and Return loot to Shed) determines how many, and symmetric index-1 dithering spreads them roughly uniformly. Harvesting a Golden Plant makes a basket appear and immediately assigns an overriding maximum-priority return-to-shed task.",
+      "simulated": "Exactly."
+    },
+    {
+      "variable": "Burgage chores",
+      "impact": "Negative",
+      "game": "Burgages need fuel monthly. When it needs refueling, a worker interrupts backyard work to walk to a fuel source to collect. As a house chore, the request outranks every backyard task when competing for an available worker. Burgages also need water monthly, so a backyard worker needs to visit a well. Husband does not do house chores.",
+      "simulated": "Approximate. Leaving the front door and returning with fuel or water is modeled by two independent inputs: Time to Refuel and Time to Re-water, both measured in days. It is the arrival day of the fuel or water that sets the date of the next request: the same day-of-month, in the next month. An available worker walks to the House and waits there for the respective time, which has a reasonable preset default the user can change. That wait simulates the worker making the round trip walk to a Storehouse or Water Well. These variables can have a non-negligible impact on production if longer than 1 week or if the number of families is low (e.g. in a single-family household, one Worker leaving for x days is a 50% labor reduction for that number of days). The first-ever chore day also has an adjustable preset--in the long term perspective it does not matter what day is chosen as the first refuel day. Both the walk and the wait are counted as idle with respect to labor utilization. Chores continue in the winter. Last checked for 0.8.104, the game keeps track of the next refuel day as a strict day-of-month number. This has the unintended bug effect that a refuel happening on Jan 31 will lead to the next refuel being requested on Mar 31--this is an open bug in the game, which is also simulated here."
+    },
+    {
+      "variable": "Calendar & Winter Plant Spot Utilization%",
+      "impact": "Emergent",
+      "game": "A year is 365 days and February is always 28 days. Within a year the last 90 days (01 Dec - 28 Feb) are Winter: no backyard labor allowed but burgage chores, but Growth continues (at a reduced rate since 0.8.117). The output of a veggie plot is significantly impacted by how fully the backyard is Sown before Winter arrives, thus what percentage of the Plant Spots are taking advantage of the 90 day Grow-only period where nothing else can be done. I call this the Winter Plant Spot Utilization %. The exact relation of WPSU to average yearly output is an emergent property and therefore must be simulated.",
+      "simulated": "Exactly. The simulation always starts on 01 Mar empty, so the first year does not have a Spring Harvest and will always be the lowest output year; Y1 and/or any partial years are left out of the summary statistics."
+    },
+    {
+      "variable": "Field layout",
+      "impact": "Emergent",
+      "game": "The game splits the backyard into four zones, three planter beds and one for the shed. How the game cuts up the backyard is highly dependent on the relative coordinates of the four clicked points when building the plot, as well as some randomness caused by the absolute coordinates of the plot on the global map, directly affecting the total Plant Spot capacity of the backyard as well as the location of the Shed and thus its average distance to every Plant Spot. The veggie plot output is significantly impacted by how well the plant spots are distributed with respect to the location of the shed because of return-to-shed mechanics and the whack-a-mole effect affecting total walk time in a given year. Clearly, long plots are worse than squarish ones, but the exact total walk time vs plot shape is an emergent property and therefore must be simulated.",
+      "simulated": "Pretty damn close to actual game if you choose Advanced Mode (on by default) in the Setup. See Reverse engineering video regarding field layout <a href=\"https://youtu.be/VE-IxxfgnLc?t=703\" target=\"_blank\" rel=\"noopener\">https://youtu.be/VE-IxxfgnLc?t=703</a>. In this simulator, the pseudorandom effect of the plot's global position affecting its plant capacity is normalized to the median number. If you reproduce the plot here vs in game, the variance in number of plants should be within +/-10% of what this simulator shows."
+    },
+    {
+      "variable": "Pathfinding and collisions",
+      "impact": "Negative",
+      "game": "Workers beeline to their intended location and bump/stall if there is another person in the way.",
+      "simulated": "Not simulated. Probably minor/not worth simulating."
+    },
+    {
+      "variable": "Miscellaneous activity",
+      "impact": "Negative",
+      "game": "Workers sometimes randomly stop to stretch their body or yawn, or if temporarily idle may go for a drink, or pray, which can have negative effects for output if backyard tasks are incoming.",
+      "simulated": "Not simulated. Usually only happens if Workers are already idle. Probably minor/not worth simulating."
+    }
+  ]
+}

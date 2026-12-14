@@ -1,0 +1,9 @@
+# Publish whitelist.
+# Nothing is published from this repository except the data files named below.
+# The planner pages, local notes, scripts and logs stay out of this clone.
+*
+!.gitignore
+!LICENSE
+!README.md
+!defaultGameVariables.json
+!simulationNotes.json

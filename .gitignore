@@ -1,10 +1,11 @@
 # Publish whitelist.
-# Nothing is published from this repository except the data files named below.
-# The planner pages, local notes, scripts and logs stay out of this clone.
+# The published planner page (index.html) and data files named below are published;
+# local notes, scripts and logs stay out of this clone.
 *
 !.gitignore
 !LICENSE
 !README.md
+!index.html
 !defaultGameVariables.json
 !SimEngine.json
 !simulationNotes.json

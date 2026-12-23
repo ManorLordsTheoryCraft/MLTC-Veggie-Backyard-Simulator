@@ -1,55 +1,6 @@
 {
   "schema": 1,
-  "generated": "2026-12-18T21:18:33+08:00",
+  "generated": "2026-12-23T17:15:06+08:00",
   "note": "Readonly reference cache. Files are JSONL named <setup>__G<kgv8>__E<eng8>.jsonl; the page validates both stamps before use.",
-  "files": [
-    {
-      "name": "SizeLimits_v0.8.117_Rect-F1500_YM115-RF15-5-RW3-5_7y__Gf76002c9__E21cef934.jsonl",
-      "bytes": 6387007,
-      "sha256": "e4320a46ffddc6af8d574cc369eac2673b9bf218bf9c880ac283e6ed49c1c896",
-      "entries": 24,
-      "kgv": [
-        "G-0.8.117-f76002c9"
-      ],
-      "eng": [
-        "E-21cef934"
-      ]
-    },
-    {
-      "name": "SizeLimits_v0.8.117_Rect-F2300_YM115-RF15-5-RW3-5_7y__Gf76002c9__E21cef934.jsonl",
-      "bytes": 5339280,
-      "sha256": "f092b3a3f0624e8e12980d6e6aa9b8a5432efe765f30fa9d6d23880cf7a27028",
-      "entries": 24,
-      "kgv": [
-        "G-0.8.117-f76002c9"
-      ],
-      "eng": [
-        "E-21cef934"
-      ]
-    },
-    {
-      "name": "SizeLimits_v0.8.117_Square_YM115-RF15-5-RW3-5_7y__Gf76002c9__E21cef934.jsonl",
-      "bytes": 2107187,
-      "sha256": "1a2dd34d8123a45fb88e68ad78f3b6e08df6d6386697f75221f1e6a782669edf",
-      "entries": 24,
-      "kgv": [
-        "G-0.8.117-f76002c9"
-      ],
-      "eng": [
-        "E-21cef934"
-      ]
-    },
-    {
-      "name": "SizeLimits_v0.8.117_Square_YM116-RF15-5-RW3-5_7y__Gf76002c9__E21cef934.jsonl",
-      "bytes": 2114526,
-      "sha256": "966ed86a932b8074dd498daa81f9fa31b015458682e5cf2b807e42c462221cc3",
-      "entries": 24,
-      "kgv": [
-        "G-0.8.117-f76002c9"
-      ],
-      "eng": [
-        "E-21cef934"
-      ]
-    }
-  ]
+  "files": []
 }

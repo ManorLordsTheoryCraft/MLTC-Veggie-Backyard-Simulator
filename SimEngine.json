@@ -1,23 +1,25 @@
 {
-  "id": "E-21cef934",
-  "idRecipe": "fnv1a32 over UTF-8 of the compact JSON of {analysis, constants, engineVersion} with keys sorted (numeric keys in numeric order)",
-  "engineVersion": "v13.0.0",
+  "id": "E-d32b92d7",
+  "idRecipe": "fnv1a32 over UTF-8 of the compact JSON of {constants, engineVersion} with keys sorted (numeric keys in numeric order)",
+  "engineVersion": "v14.1.0",
   "constants": {
     "adv2aCols": 0.75,
     "advB": 100,
     "advB1Plants": 0.5,
-    "advRowMin": 10,
     "coarseJump": 500,
     "edgeStepCm": 100,
-    "extCostBaseUU": 3500000,
     "extGateHalf": 200,
     "extGateIters": 60,
     "extGateStart": 200,
     "extGateStep": 30,
     "goldenLeg": 4,
+    "growthStart": 0.01,
     "gutH": 4,
     "gutV": 3,
+    "homeIdleTicks": 2,
+    "homeRestSeconds": 10,
     "maxPlantSpots": 8000,
+    "maxPlotLengthCm": 34500,
     "maxPlotSideCm": 20000,
     "plantCap": {
       "70": 1000,
@@ -31,40 +33,18 @@
     "plotNStep": 10,
     "ppsuLimit": 85,
     "shedArc": 200,
-    "shedDx": 11,
     "shedHalf": 150,
     "shedIters": 50,
     "shedOffsetFrac": 0.45,
     "shedSample": 50,
     "shedStep": 20,
     "spacing": 400,
-    "stepDay": 0.1,
     "sweepStep": 10,
     "tol2": 10,
-    "uuPerCp": 5290000,
-    "uuPerMorgen": 22500000
-  },
-  "analysis": {
-    "criticalPointsVersion": "v13.0",
-    "fitInternals": {
-      "minSegLong": 8,
-      "minSegShort": 4,
-      "refineW": 1,
-      "rungFrac": 0.6
-    },
     "turnoverCeilingPerCrop": {
       "70": 4,
       "98": 3,
       "126": 2.5
     }
-  },
-  "criticalPointsRules": {
-    "note": "Documentation only - NOT hashed. Change criticalPointsVersion when any of these rules change.",
-    "zone1Min": "smallest plot area whose Relative Land Efficiency is at least 100%",
-    "zone1Max": "highest whole-percent Relative Land Efficiency",
-    "zone2Bound": "largest plot at the highest WPSU recorded in [Zone 1 Max, Abs Max], both endpoints inclusive",
-    "zone2Min": "lowest whole-percent RLE in [Zone 1 Max, bound]; smallest plot wins a tie",
-    "zone2Max": "highest whole-percent RLE after Zone 2 Min; largest plot wins a tie and must exceed Zone 2 Min",
-    "simpleFallback": "WPSU recovery band, then riseEdges flat/steep/flat fit, then the 3-segment fit"
   }
 }

@@ -1,6 +1,31 @@
 {
   "schema": 1,
-  "generated": "2026-12-23T17:15:06+08:00",
+  "generated": "2026-12-25T04:20:09+08:00",
   "note": "Readonly reference logs. Files are CSV named <setup>__G<kgv8>__E<eng8>.csv; copied into a workspace only when the engine stamp matches.",
-  "files": []
+  "files": [
+    {
+      "name": "SizeLimits_v0.8.117_Rect-F2300_YM110-RF15-5-RW3-5_7y__G39cf3a89__Ed32b92d7.csv",
+      "bytes": 4034,
+      "sha256": "6e65247a3edcedb84551cdd8591abae6a342d1973f8dfcfac5d8366b5267531f",
+      "entries": 24,
+      "kgv": [
+        "G-0.8.117-39cf3a89"
+      ],
+      "eng": [
+        "E-d32b92d7"
+      ]
+    },
+    {
+      "name": "SizeLimits_v0.8.117_Square_YM110-RF15-5-RW3-5_7y__G39cf3a89__Ed32b92d7.csv",
+      "bytes": 4204,
+      "sha256": "0d9fb524306028cb2f89dacc3575b109fbd628040ca2c896c84e85ec358161f8",
+      "entries": 24,
+      "kgv": [
+        "G-0.8.117-39cf3a89"
+      ],
+      "eng": [
+        "E-d32b92d7"
+      ]
+    }
+  ]
 }

@@ -1,6 +1,6 @@
 {
   "summary": "Simulation considerations",
-  "gameVersion": "0.8.117",
+  "gameVersion": "0.8.126",
   "intro": "These are all the considerations made in the modelling of the simulation to make it as true to the game as possible.",
   "columns": [
     "Variable",
@@ -24,8 +24,8 @@
     {
       "variable": "Time",
       "impact": "Neutral",
-      "game": "At 1x speed, a calendar day ticks over every 40 seconds. Plant Growth progresses via calendar day ticks and will need a fixed number of ticks to be ready for harvest (which varies per crop). Every other action (plowing, sowing, walking, putting a basket down at the shed etc) progress in realtime via each action's respective animation time. These variables can be found in the Key Game Variables section.",
-      "simulated": "Exactly. Since 0.8.117 each crop has a BaseDailyGrowthRate (Beetroots 0.014286, Carrots 0.010204, Cabbages 0.007937); sowing completion seeds growth at 0.01f, each following day tick adds the rate in f32 (winter day ticks multiply the rate by the Winter Growth Multiplier, default 0.20), and the crop ripens on the first day tick where accumulated growth reaches 1. No fixed grow time is used."
+      "game": "At 1x speed, a calendar day ticks over every 40 seconds. Plant Growth progresses via calendar day ticks and will need a fixed number of ticks to be ready for harvest (which varies per crop). Worker actions on the other hand (plowing, sowing, walking, putting a basket down at the shed etc) progress in realtime via each action's respective animation time. These variables can be found in the Key Game Variables section.",
+      "simulated": "Exactly. Each crop has a Base Daily Growth Rate expressed as a small fraction; A sowed plant starts at 0.01 (1%) and each following day tick adds the daily rate (winter daily rate is penalized to 20% standard rate since 0.8.117), and the crop ripens on the first day tick where accumulated growth finally reaches 1."
     },
     {
       "variable": "Plant Spot Cycling",
@@ -46,12 +46,6 @@
       "simulated": "Exactly. The simulator's task assignment has no foresight and never reassigns a worker mid-task. Dispatch also checks only the current season at the moment a task is assigned, not its duration: a task that can start on the last active day before winter is allowed to start even if it finishes in winter, and it runs to completion into winter. Only a new task whose start is already in winter waits for spring."
     },
     {
-      "variable": "Worker Idle at Home / Resting at Home",
-      "impact": "Negative",
-      "game": "A worker with no task for more than 2 day ticks gets a Go Home task to walk to the house. The walk is uncancellable: a newly available task cannot interrupt it. Once inside the house the worker is blocked from ALL task assignments for 10 timeline seconds. If the worker is still idle after that the cycle can repeat. This dead time is marked H in the Worker Grid and counts as Idle in statistics.",
-      "simulated": "Modelled deterministically. Workers start day 1 at the house (HOUSE_PT). After more than 2 day ticks with no task a worker gets the Go Home task; the walk is uncancellable, then a Resting at Home block blocks ALL task assignments (including burgage chores) for 10 timeline seconds; the cycle repeats while the worker remains idle. The Worker Grid marks the entire Go Home walk and 10 s block with label H (idle); the Worker Timeline shows the blue Walk then a grey Resting at Home bar; the entire walk and 10 s block count as Idle in Worker Utilization and all statistics."
-    },
-    {
       "variable": "Veg Yield Formula and Return loot to Shed",
       "impact": "Negative",
       "game": "Not every harvested plant yields a vegetable. At backyard creation the yield formula Y = round(number of plants * YieldMod * BaseYieldPer100Plants / 100) determines how many plant spots are Golden (my terminology); symmetric index-1 dithering picks which spots. Harvesting a Golden Plant makes a basket appear and immediately assigns an overriding maximum-priority task to return to the shed and drop it off before any new task can be assigned. A worker doing a string of Harvests can therefore be interrupted by these return trips. Higher efficiency raises the vegetables gained per harvested plant, but it also creates more Golden spots, so return trips to the shed become more frequent; the extra walking mutes the actual output gain. This applies generally to any increase in YieldMod, not only to Smallholders. The return-loot mechanic was reintroduced in 0.8.078 and significantly impacts production.",
@@ -61,19 +55,31 @@
       "variable": "Clogging",
       "impact": "Negative",
       "game": "A veggie shed has capacity to hold only 1 person acting at a time. For large family plots, multiple workers may clog at the shed while waiting for the current active one to drop their loot. Granary workers have a very long animation time when unloading a shed and can also clog it.",
-      "simulated": "Approximate. Backyard worker clogging themselves at the shed is simulated via first-in-first-out (FIFO). After some additional study, the impact has been determined to be negligible (<1% negative impact to veggie output, not a big issue compared to Fruit backyards which have a restrictive 30-day window in a year to finish all Harvest activity). Granary workers adding to the Clogging phenomenon is NOT SIMULATED--too many variables to account for--number of granaries, number of granary workers, how many of them have carts, how far away the granaries are etc. Assume that in real games, Clogging from granary workers have negative impact <2% for veggie output."
+      "simulated": "Approximate. Backyard worker clogging themselves at the shed is fully simulated via first-in-first-out (FIFO). After some additional study, the impact has been determined to be negligible (<1% negative impact to veggie output, not a big issue compared to Fruit backyards which have a restrictive 30-day window in a year to finish all Harvest activity). Granary workers adding to the Clogging phenomenon is NOT SIMULATED--too many variables to account for--number of granaries, number of granary workers, how many of them have carts, how far away the granaries are etc. Assume that in real games, Clogging from granary workers have negative impact of <2% for veggie output."
     },
     {
       "variable": "Golden Plants",
       "impact": "Probably Neutral",
-      "game": "Not every harvested plant yields a vegetable. Certain plant spots are Golden; the yield formula (see Veg Yield Formula and Return loot to Shed) determines how many, and symmetric index-1 dithering spreads them roughly uniformly. Harvesting a Golden Plant makes a basket appear and immediately assigns an overriding maximum-priority return-to-shed task.",
+      "game": "Certain plant spots are predetermined to actually yield 1 vegetable on Harvest. I call them Golden Plants; the yield formula (see Veg Yield Formula and Return loot to Shed) determines how many there are, while symmetric index-1 dithering spreads them roughly uniformly in space in the backyard. Harvesting a Golden Plant makes a basket appear and immediately assigns an overriding maximum-priority return-to-shed task for the worker to drop it off and make 1 vegetable appear in the pantry.",
       "simulated": "Exactly."
     },
     {
       "variable": "Burgage chores",
       "impact": "Negative",
       "game": "Burgages need fuel monthly. When it needs refueling, a worker interrupts backyard work to walk to a fuel source to collect. As a house chore, the request outranks every backyard task when competing for an available worker. Burgages also need water monthly, so a backyard worker needs to visit a well. Husband does not do house chores.",
-      "simulated": "Approximate. Leaving the front door and returning with fuel or water is modeled by two independent inputs: Time to Refuel and Time to Re-water, both measured in days. It is the arrival day of the fuel or water that sets the date of the next request: the same day-of-month, in the next month. An available worker walks to the House and waits there for the respective time, which has a reasonable preset default the user can change. That wait simulates the worker making the round trip walk to a Storehouse or Water Well. These variables can have a non-negligible impact on production if longer than 1 week or if the number of families is low (e.g. in a single-family household, one Worker leaving for x days is a 50% labor reduction for that number of days). The first-ever chore day also has an adjustable preset--in the long term perspective it does not matter what day is chosen as the first refuel day. Both the walk and the wait are counted as idle with respect to labor utilization. Chores continue in the winter. Last checked for 0.8.104, the game keeps track of the next refuel day as a strict day-of-month number. This has the unintended bug effect that a refuel happening on Jan 31 will lead to the next refuel being requested on Mar 31--this is an open bug in the game, which is also simulated here."
+      "simulated": "Approximate. Leaving the front door and returning with fuel or water is modeled by two independent inputs: Time to Refuel and Time to Re-water, both measured in days. It is the arrival day of the fuel or water that sets the date of the next request: the same day-of-month, in the next month. An available worker walks to the House and waits there for the respective time, which has a reasonable preset default the user can change. That wait simulates the worker making the round trip walk to a Storehouse or Water Well. These variables can have a non-negligible impact on production if longer than 1 week or if the number of families is low (e.g. in a single-family household, one Worker leaving for x days is a 50% labor reduction for that number of days). The first-ever chore day also has an adjustable preset--in the long term perspective it does not matter what day is chosen as the first refuel day. Both the walk and the wait are counted as idle with respect to labor utilization. Chores continue in the winter. Last checked for 0.8.104, the game keeps track of the next refuel day as a strict day-of-month number. This has the unintended bug effect that a refuel happening on Jan 31 will lead to the next refuel being requested on Mar 31--this is an open bug in the game, which is also simulated here. Note that in 0.8.126, re-fuelling is no longer a worker task--this can be achieved in the simulator by setting Re-Fuel Day to 0 (default)."
+    },
+    {
+      "variable": "Worker Idle at Home / Resting at Home",
+      "impact": "Negative",
+      "game": "A worker with no task at all has a chance every second or so (depends on how many workers in region) to be sent to Rest at Home. The walk is uncancellable: a newly available task cannot interrupt it. Once inside the house the worker is also blocked from ALL task assignments for 10 seconds (at 1x Speed). If the worker is still idle after that, the cycle can repeat.",
+      "simulated": "Approximate. After more than 2 day ticks with no task, a worker gets the Go Home task and is blocked from task assignments for 10 seconds. The cycle repeats if the worker remains idle thereafter."
+    },
+    {
+      "variable": "Worker Called to Leave Burgage Plot",
+      "impact": "Negative",
+      "game": "A worker with no backyard task but, aside from being called to Rest at Home is also liable to be called to leave the plot to do random idle tasks like Going to Pray, Getting a drink, or importantly, called to another building to perform a job assigned to the Family which is normally only the Husband's obligation while the backyard has tasks. This is extremely negative for veggie output performance.",
+      "simulated": "Not simulated. The labor loss from doing idle tasks is partially covered by Resting at Home, but the loss from leaving to do a Family-assigned job is not. This is too difficult to simulate due to too many variables involved (what the job is, duration of that task, how far away the job site is, etc. The results of this simulator have been validated against actual gameplay to be within +-5% accuracy when the family's assigned job is Corpse Pit.)"
     },
     {
       "variable": "Calendar & Winter Plant Spot Utilization%",

@@ -1,6 +1,6 @@
 {
-  "id": "G-0.8.126-18bd093d",
-  "idRecipe": "fnv1a32 over UTF-8 of the compact JSON of {gameVersion, simulation, crops} with object keys sorted and no whitespace",
+  "id": "G-0.8.126-e9c1503e",
+  "idRecipe": "fnv1a32 over UTF-8 of the compact JSON of {simulation, crops} with object keys sorted and no whitespace",
   "gameVersion": "0.8.126",
   "simulation": {
     "dayTickSeconds": 40,

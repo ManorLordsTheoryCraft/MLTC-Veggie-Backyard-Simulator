@@ -2458,6 +2458,7 @@ function applyEpochSettingsToUI(epochStr){
       changed = true;
     }
   }
+  var modeChanged = (tgtP[2] !== curP[2]);
   var sqChanged = (tgtP[3] !== curP[3]);
   var wantSquare = (tgtP[3] === 'square');
   if (sqChanged){

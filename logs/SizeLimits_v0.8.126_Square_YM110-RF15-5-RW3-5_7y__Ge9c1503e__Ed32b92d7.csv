@@ -1,0 +1,25 @@
+Crop,Families,Workers,YieldMod,Frontage,RLE Ref Output/yr,RLE Ref Length,RLE Ref Ext Cost Mod,RLE Ref Seed Cost,RLE Ref RLE%,Land Efficient Zone Output/yr,Land Efficient Zone Length,Land Efficient Zone Ext Cost Mod,Land Efficient Zone Seed Cost,Land Efficient Zone RLE%,Recommended Output/yr,Recommended Length,Recommended Ext Cost Mod,Recommended Seed Cost,Recommended RLE%,Sim Time (s),Time Stamp,Run Signature
+Beetroots,1,2,1.10,Same as Length,52,2900,+0%,20 RW,100%,52 to 72,2900 to 3400,+0% to +70%,20 to 34 RW,100 to 101%,63,3100,+30%,26 RW,106%,,2026-12-23T18:13:31.230,R-cc888e2aa47d609a
+Beetroots,1,3,1.30 (SH),Same as Length,62,2900,+0%,20 RW,100%,62 to 128,2900 to 4100,+0% to +190%,20 to 58 RW,100 to 103%,99,3300,+60%,32 RW,123%,,2026-12-23T18:13:31.051,R-acdf69af51607cdf
+Beetroots,2,4,1.10,Same as Length,52,2900,+0%,20 RW,100%,52 to 148,2900 to 4800,+0% to +330%,20 to 86 RW,100 to 104%,116,3700,+120%,44 RW,137%,,2026-12-23T18:13:31.166,R-e6dd182104462ad1
+Beetroots,2,6,1.30 (SH),Same as Length,62,2900,+0%,20 RW,100%,62 to 259,2900 to 5900,+0% to +620%,20 to 144 RW,100 to 101%,189,4100,+190%,58 RW,153%,,2026-12-23T18:13:30.986,R-291de8715a224ea1
+Beetroots,3,6,1.10,Same as Length,52,2900,+0%,20 RW,100%,52 to 218,2900 to 5900,+0% to +620%,20 to 144 RW,100 to 101%,160,4100,+190%,58 RW,154%,,2026-12-23T18:13:31.110,R-00f270888fc3ff38
+Beetroots,3,9,1.30 (SH),Same as Length,62,2900,+0%,20 RW,100%,62 to 396,2900 to 7300,+0% to +1080%,20 to 236 RW,100 to 101%,223,4300,+230%,66 RW,164%,,2026-12-23T18:13:30.926,R-4d03006ff27a0d9f
+Beetroots,4,8,1.10,Same as Length,52,2900,+0%,20 RW,100%,52 to 296,2900 to 6900,+0% to +940%,20 to 208 RW,100 to 101%,210,4500,+270%,74 RW,168%,,2026-12-23T18:13:29.849,R-462cc613f22a14c3
+Beetroots,4,12,1.30 (SH),Same as Length,62,2900,+0%,20 RW,100%,62 to 530,2900 to 8500,+0% to +1560%,20 to 332 RW,100%,344,5100,+400%,100 RW,179%,,2026-12-23T18:13:30.862,R-0c5139f0783a3be0
+Carrots,1,2,1.10,Same as Length,57,2900,+0%,32 RW,100%,57 to 108,2900 to 4000,+0% to +170%,32 to 86 RW,100%,87,3300,+60%,51 RW,118%,,2026-12-23T18:13:30.807,R-76b45ce005481650
+Carrots,1,3,1.30 (SH),Same as Length,69,2900,+0%,32 RW,100%,69 to 184,2900 to 4700,+0% to +310%,32 to 131 RW,100 to 102%,146,3700,+120%,70 RW,130%,,2026-12-23T18:13:30.584,R-1e55db91d7ff6781
+Carrots,2,4,1.10,Same as Length,59,2900,+0%,32 RW,100%,59 to 207,2900 to 5400,+0% to +480%,32 to 186 RW,100 to 101%,164,4100,+190%,93 RW,139%,,2026-12-23T18:13:30.745,R-d54c439b6355488b
+Carrots,2,6,1.30 (SH),Same as Length,69,2900,+0%,32 RW,100%,69 to 389,2900 to 6900,+0% to +940%,32 to 333 RW,100%,233,4300,+230%,106 RW,154%,,2026-12-23T18:13:30.533,R-93e7ad6b4ccf529b
+Carrots,3,6,1.10,Same as Length,59,2900,+0%,32 RW,100%,59 to 323,2900 to 6700,+0% to +870%,32 to 310 RW,100 to 103%,219,4500,+270%,118 RW,154%,,2026-12-23T18:13:30.696,R-6f53233e4420a6ae
+Carrots,3,9,1.30 (SH),Same as Length,69,2900,+0%,32 RW,100%,69 to 557,2900 to 8200,+0% to +1430%,32 to 490 RW,100 to 101%,389,5300,+450%,176 RW,169%,,2026-12-23T18:13:30.481,R-f06b9ed14bc8e1c1
+Carrots,4,8,1.10,Same as Length,59,2900,+0%,32 RW,100%,59 to 447,2900 to 8000,+0% to +1350%,32 to 464 RW,100%,293,5100,+400%,160 RW,161%,,2026-12-23T18:13:30.639,R-bec09ced5ce86cdd
+Carrots,4,12,1.30 (SH),Same as Length,69,2900,+0%,32 RW,100%,69 to 729,2900 to 9400,+0% to +1980%,32 to 666 RW,100 to 101%,484,5900,+620%,230 RW,169%,,2026-12-23T18:13:30.419,R-f0ed1002227bb5f2
+Cabbages,1,2,1.10,Same as Length,59,2900,+0%,48 RW,100%,59 to 137,2900 to 4400,+0% to +250%,48 to 168 RW,100 to 101%,121,3700,+120%,106 RW,126%,,2026-12-23T18:13:30.372,R-ad37cb8a953c987a
+Cabbages,1,3,1.30 (SH),Same as Length,71,2900,+0%,48 RW,100%,71 to 239,2900 to 5300,+0% to +450%,48 to 264 RW,100 to 101%,192,4100,+190%,139 RW,135%,,2026-12-23T18:13:30.156,R-2b14470984828779
+Cabbages,2,4,1.10,Same as Length,59,2900,+0%,48 RW,100%,59 to 279,2900 to 6200,+0% to +710%,48 to 389 RW,100 to 103%,232,4700,+310%,197 RW,150%,,2026-12-23T18:13:30.327,R-36594d03a7c29bf3
+Cabbages,2,6,1.30 (SH),Same as Length,72,2900,+0%,48 RW,100%,72 to 448,2900 to 7200,+0% to +1040%,48 to 547 RW,100 to 101%,264,4500,+270%,178 RW,152%,,2026-12-23T18:13:30.096,R-f668819322c54fc3
+Cabbages,3,6,1.10,Same as Length,61,2900,+0%,48 RW,100%,61 to 398,2900 to 7400,+0% to +1120%,48 to 586 RW,100%,229,4500,+270%,178 RW,156%,,2026-12-23T18:13:30.277,R-22beff681b1b0c18
+Cabbages,3,9,1.30 (SH),Same as Length,72,2900,+0%,48 RW,100%,72 to 617,2900 to 8400,+0% to +1520%,48 to 778 RW,100 to 102%,446,5700,+560%,317 RW,160%,,2026-12-23T18:13:30.035,R-58134bc9f8a67e39
+Cabbages,4,8,1.10,Same as Length,61,2900,+0%,48 RW,100%,61 to 518,2900 to 8400,+0% to +1520%,48 to 778 RW,100 to 101%,329,5300,+450%,264 RW,161%,,2026-12-23T18:13:30.218,R-1c8930cdea636cfd
+Cabbages,4,12,1.30 (SH),Same as Length,72,2900,+0%,48 RW,100%,72 to 752,2900 to 9300,+0% to +1930%,48 to 974 RW,100 to 102%,431,5500,+500%,288 RW,166%,,2026-12-23T18:13:29.951,R-de1cb8f40c363e24

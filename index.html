@@ -7491,6 +7491,9 @@ function turnHistBlock(){
 // the panel, the curves are drawn in limitFitBlock() and the hover lines in wirePlotMouse(),
 // so the choice has to outlive every repaint.
 var SERIES = {ppsu:true, wpsu:false, turn:false, land:false, seed:false};
+// Single-fit display crop toggle (default off): when on, fitDisplayPts() returns the whole
+// measured curve instead of the post-Land-Efficient-Zone horizon crop.
+var SHOW_WHOLE_CURVE = false;
 // Smallholding data uses a grey that is distinct from the crop colour and from the black
 // PPSU/WPSU curves on the plant plot.
 var FAM_SH_COL = '#7a7a7a';
@@ -7521,6 +7524,11 @@ function seriesBoxesHTML(overlayActive){
          '<input type="checkbox" id="'+bx[0]+'"'+(overlayActive ? ' disabled' : (SERIES[bx[1]] ? ' checked' : ''))+tip+
          ' style="vertical-align:-2px;margin-right:3px">'+bx[2]+'</label>';
   }
+  var wcTip = 'Show the full measured curve instead of cropping the display shortly after the Land Efficient Zone Maximum.';
+  h += '<label for="showWholeCurve" style="margin-left:8px;white-space:nowrap" title="'+wcTip+'">'+
+       '<input type="checkbox" id="showWholeCurve"'+
+       (overlayActive ? ' disabled' : (SHOW_WHOLE_CURVE ? ' checked' : ''))+
+       ' title="'+wcTip+'" style="vertical-align:-2px;margin-right:3px">Show whole curve</label>';
   return h+'</div>';
 }
 // A toggle repaints the shmoo only - no simulation, because the curve data is already in
@@ -7536,6 +7544,13 @@ function wireSeriesBoxes(){
       wirePlotGrip(); wirePlotMouse(); wireLimitBtn(); wireSeriesBoxes(); wireOverlayControls();
     };
   })(SERIES_BOXES[i]);
+  var wc = document.getElementById('showWholeCurve');
+  if (wc) wc.onchange = function(){
+    SHOW_WHOLE_CURVE = !!wc.checked;
+    var w = document.getElementById('limitWrap');
+    if (w) w.innerHTML = limitFitBlock();
+    wirePlotGrip(); wirePlotMouse(); wireLimitBtn(); wireSeriesBoxes(); wireOverlayControls();
+  };
 }
 function regionFit(pts){
   var m = pts.length;
@@ -9385,27 +9400,37 @@ function limitParmSvg(hx){
       return '<tspan font-weight="bold">'+p[0]+'</tspan> '+p[1];
     }).join(' <tspan fill="#999">&middot;</tspan> ')+'</text>';
 }
-// Single-fit chart display horizon: keep the chart through Land Efficient Zone Max plus 25% of the
-// measured rise from the first point (minimum 50 plants), so the new Land Efficient Zone span is
-// never clipped. Full fit stays untouched for caches, logs, overlay and click restore.
+// Single-fit display horizon: keep the chart through Land Efficient Zone Max plus the larger
+// of 5 more measured plots or 10% of the number of plots inside the Land Efficient Zone
+// (LEZ Min..LEZ Max inclusive, rounded up). A curve with fewer remaining plots simply ends
+// there. The full fit stays untouched for caches, logs, overlay and click restore; the
+// "Show whole curve" checkbox bypasses this crop for the single-fit chart and hover.
 function fitDisplayPts(f){
   var pts = (f && f.pts) ? f.pts : [];
+  if (SHOW_WHOLE_CURVE) return pts;
   if (pts.length < 3) return pts;
-  var firstN = pts[0].n, lastN = pts[pts.length-1].n;
-  var anchorN = 0;
-  if (f && f.hinge && f.hinge.zone1Max > 0) anchorN = f.hinge.zone1Max;
+  var maxN = 0, minN = 0, ref = null;
+  if (f && f.hinge && f.hinge.zone1Max > 0) maxN = f.hinge.zone1Max;
   else {
-    var ref = rleRefPlot(f);
-    if (ref) anchorN = ref.n;
+    ref = rleRefPlot(f);
+    if (ref) maxN = ref.n;
   }
-  if (!(anchorN > 0) || anchorN >= lastN) return pts;
-  var margin = Math.max(50, Math.round((anchorN - firstN) * 0.25));
-  var hiN = anchorN + margin;
-  if (hiN >= lastN) return pts;
-  var out = [];
-  for (var i=0;i<pts.length;i++)
-    if (pts[i].n <= hiN) out.push(pts[i]);
-  return out.length >= 2 ? out : pts;
+  if (!(maxN > 0)) return pts;
+  if (f && f.hinge && f.hinge.zone1Min > 0) minN = f.hinge.zone1Min;
+  else {
+    if (!ref) ref = rleRefPlot(f);
+    if (ref) minN = ref.n;
+  }
+  var maxIdx = -1, lezCount = 0;
+  for (var i=0;i<pts.length;i++){
+    var n = +pts[i].n;
+    if (n <= maxN) maxIdx = i;
+    if (minN > 0 && n >= minN && n <= maxN) lezCount++;
+  }
+  if (maxIdx < 0 || maxIdx >= pts.length - 1) return pts;
+  var extra = Math.max(5, Math.ceil(lezCount * 0.10));
+  var endIdx = Math.min(pts.length - 1, maxIdx + extra);
+  return pts.slice(0, endIdx + 1);
 }
 function limitFitBlock(){
   // A curve measured under different settings answers a different question.

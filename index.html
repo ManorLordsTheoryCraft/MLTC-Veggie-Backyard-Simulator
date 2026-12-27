@@ -110,7 +110,7 @@ input.chore-off { color: #000 !important; opacity: 1; background: #f2f2f2; borde
 </head>
 <body>
 <h1 id="mainTitle">ManorLordsTheoryCraft Veggie Backyard Simulator</h1>
-<div id="mainByline">by <a href="https://manorlordstheorycraft.github.io/MLTC-Home-Page/" target="_blank" rel="noopener">ManorLordsTheoryCraft</a> 26 Dec 2026</div>
+<div id="mainByline">by <a href="https://manorlordstheorycraft.github.io/MLTC-Home-Page/" target="_blank" rel="noopener">ManorLordsTheoryCraft</a> 28 Dec 2026</div>
 
 <details class="consider">
   <summary>Simulation considerations</summary>
@@ -231,7 +231,7 @@ input.chore-off { color: #000 !important; opacity: 1; background: #f2f2f2; borde
       <option value="manual">Manual</option>
     </select>
     <label for="plotPresetSel" style="margin-left:14px"
-      title="Loaded from the published MLBP constructor's plotPresets.ini on each load; if unavailable or it yields no presets, the bundled list is used. The page-local Linear Custom (+220%) preset is always added.">Preset</label>
+      title="Loaded from the published MLBP constructor's plotPresets.ini on each load; if unavailable or it yields no presets, the bundled list is used.">Preset</label>
     <select id="plotPresetSel" style="font-size:13px">
       <!-- Built at runtime from plotPresets.ini; N/A is the only fixed entry. See loadPlotPresets(). -->
       <option value="-1" selected>N/A</option>
@@ -250,6 +250,7 @@ input.chore-off { color: #000 !important; opacity: 1; background: #f2f2f2; borde
     <span id="plotErr" class="hint" style="color:#a00"></span>
   </div>
   <div id="plotPresetWarn" class="hint" style="display:none;color:#8a5a00;margin:-2px 0 6px"></div>
+  <div id="plotUrlWarn" class="hint" role="status" style="display:none;color:#a00;margin:-2px 0 6px"></div>
   <div class="toolbar">
     <label for="nFamilies">Family(s)</label>
     <input id="nFamilies" type="number" min="1" max="4" step="1" value="1" style="width:60px">
@@ -584,58 +585,18 @@ function goldenCorners(leg){
 var GOLDEN_HATCH = goldenCorners(GOLDEN_LEG);
 var goldenMask = null;
 // Spots 1..N carry the spot numbers on screen (stored 0-based here). The yield
-// formula gives an integer, and exactly that many spots are marked, spread with
-// index-1 (Bresenham) dithering so they are evenly scattered rather than
-// clumped. Symmetric: spot i and spot N-1-i are always marked together.
-// Parity: mirrored pairs contribute an even count, so
-//   - odd yard  -> the single unpaired centre spot absorbs an odd total,
-//   - even yard -> an odd total needs one cell outside the pairs, so the mirror
-//                  is broken exactly once, at the lower middle spot.
-// Either way the marked count equals the yield exactly; it is never short.
-// floor((j+0.5)*slots/marks), kept separate so the dither reads as arithmetic.
-function floor2(j, marks, slots){
-  return Math.floor((j + 0.5) * slots / marks);
-}
+// formula gives an integer, and exactly that many spots are marked with
+// index-1 (Bresenham) dithering over the whole array. Verified against the live
+// game (2026-12-27 garden run, N=647, marks=64): the game selects ONE-SIDED
+// marks floor((j+0.5)*n/marks), j=0..marks-1, not mirrored pairs.
 // Pure golden-mask builder for an arbitrary plant count/settings; computeGolden()
 // writes the current yard's mask from this same arithmetic.
 function goldenMaskOf(n, ym, by){
   var out = new Uint8Array(n);
   var yieldN = Math.min(n, Math.max(0, Math.round(n * ym * by / 100)));
   if (yieldN <= 0) return out;
-  var slots = Math.floor(n / 2);
-  var odd = n % 2 === 1;
-  // One spot may not be part of a mirrored pair: the centre of an odd yard.
-  // Marked on its own when the yield is odd.
-  var centre = odd ? (n - 1) / 2 : -1;
-  var centreOn = (odd && yieldN % 2 === 1) ? 1 : 0;
-  var pairWant = Math.max(0, Math.min(slots, Math.floor((yieldN - centreOn) / 2)));
-  // index-1 (Bresenham) dithering: one bit per slot, evenly spread. Mark j goes
-  // to slot floor((j+0.5)*slots/pairWant) - the half-step offset centres the
-  // pattern instead of pushing it to one end, and the slots come out distinct
-  // because slots/pairWant >= 1. A plain running accumulator was wrong here: at
-  // low density it defers every mark to the final slot and the plants clump.
-  var bits = [];
-  for (var j = 0; j < pairWant; j++){
-    bits[floor2(j, pairWant, slots)] = 1;
-  }
-  for (var i = 0; i < slots; i++){ out[i] = bits[i]; out[n-1-i] = bits[i]; }
-  if (centre >= 0) out[centre] = centreOn;
-  // Even yard with an odd yield: there is no centre spot to absorb the odd one,
-  // so the last spot comes from an unused slot and only ONE of its two members
-  // is marked - the single place the mirror is broken. Which member is chosen
-  // alternates as the yield steps through odd values (27 upper, 29 lower,
-  // 31 upper ...) instead of always resolving the same way, so it ping-pongs
-  // rather than rounding consistently up or down.
-  if (!odd && yieldN % 2 === 1){
-    var upper = (((yieldN - 1) / 2) % 2) === 1;
-    // Take the unused slot whose two spots sit CLOSEST TO THE MIDDLE of the
-    // yard. Slot q covers spots q+1 and N-q, so the highest slot index is the
-    // innermost pair - scanning from q=0 instead dropped a lone Golden Plant
-    // into the corner, which is the least sensible place for it.
-    for (var q = slots - 1; q >= 0; q--){
-      if (!bits[q]){ out[upper ? (n - 1 - q) : q] = 1; break; }
-    }
-  }
+  for (var j = 0; j < yieldN; j++)
+    out[Math.floor((j + 0.5) * n / yieldN)] = 1;
   return out;
 }
 function computeGolden(){
@@ -1756,13 +1717,6 @@ var LIMIT_XMARGIN = 50;
 // PLOT_MAX_W is raised to match so the resize grip can actually reach the new default.
 var PLOT_W = 1147, PLOT_H = 650;
 var PLOT_MIN_W = 520, PLOT_MIN_H = 260, PLOT_MAX_W = 2400, PLOT_MAX_H = 1800;
-// Absolute ceiling on the plant count a sweep will scan to, whatever the crew size.
-// Beyond it the sweep stops and the panel says the maximum may lie further out. This has to
-// clear the point where the biggest crew saturates: 8 workers on Cabbages were still
-// gaining at 3550 plants, so a 4000 ceiling stopped the coarse grid before it turned
-// over. Costs nothing for crews that saturate early - they stop on the first coarse
-// point that fails to improve.
-var PLANT_HARD = 8000;
 var ADV_B = 100;            // Advanced spatial bucket size (cm), engine constant
 // Crop gain and the crop level at the end of a span, read off the measured points.
 function segStat(pts, aN, bN){
@@ -1918,7 +1872,8 @@ function captureSetupSnapshot(){
     seedCostCabbages:setupFieldVal('seedCostCabbages'),
     plotMode:PLOT_STATE.mode, preset:PLOT_STATE.preset,
     plotW:PLOT_STATE.w, plotL:PLOT_STATE.l, plotSquare:PLOT_STATE.square,
-    corners:(PLOT_STATE.corners ? PLOT_STATE.corners.map(function(q){ return q.slice(); }) : null)
+    corners:(PLOT_STATE.corners ? PLOT_STATE.corners.map(function(q){ return q.slice(); }) : null),
+    frac:PLOT_STATE.frac
   };
   try { setup.plotSigNow = plotSig(); } catch (e){ setup.plotSigNow = null; }
   try { setup.epoch = modelEpochSig(); } catch (e2){ setup.epoch = null; }
@@ -1992,6 +1947,8 @@ function restoreSetupSnapshot(setup, fit){
     setFieldVal('plotL', setup.plotL);
     setFieldVal('plotLRange', setup.plotL);
     if (setup.corners) PLOT_STATE.corners = setup.corners.map(function(q){ return q.slice(); });
+    PLOT_STATE.frac = (setup.frac !== undefined && setup.frac !== null && isFinite(Number(setup.frac)))
+      ? Math.max(0, Math.min(1, Number(setup.frac))) : 0.5;
     plotSyncFields();
     PLOT_STATE.model = null;
     syncPlotUI();
@@ -2465,6 +2422,7 @@ function applyEpochSettingsToUI(epochStr){
     if (wantSquare && PLOT_STATE.mode === 'manual'){
       var pm = document.getElementById('plotModeSel');
       if (pm){ pm.value = 'edge'; PLOT_STATE.mode = 'edge'; }
+      PLOT_STATE.frac = 0.5;
     }
     setFieldChecked('makeSquare', wantSquare);
     changed = true;
@@ -4137,6 +4095,7 @@ var PLOT_STATE = {
   preset: -1,                   // 0..2, or -1 for custom
   w: 2300, l: 2300,             // edge-mode centimetres
   corners: null,                // manual-mode corners (null until dragged/derived)
+  frac: 0.5,                    // House.X seed for bed cuts (0..1); URL ?c=... may set it
   squareFrom: null,             // corners before Make Square, restored when it is unticked
   squareFromPreset: -1,         // preset index before Make Square converted it to Custom
   model: null,
@@ -4144,44 +4103,39 @@ var PLOT_STATE = {
 };
 var PLOT_PRESET_URL = 'https://manorlordstheorycraft.github.io/MLTC-Burgage-Plot-Constructor/plotPresets.ini';
 var PLOT_PRESET_HEADER = ['presetname','p0x','p0y','p1x','p1y','p2x','p2y','p3x','p3y'];
-// The published list still names the +120% Linear row 'Linear 2CP (+120%)'; it is renamed
-// to 'Linear Custom (+120%)' on import. Page-local presets stay available after a fetched
-// list replaces the fallback; a local Linear preset is placed after the last Linear row.
-var PLOT_PRESET_RENAME = { 'linear 2cp (+120%)': 'Linear Custom (+120%)' };
-function plotPresetCanonicalName(name){
-  var key = String(name || '').toLowerCase();
-  return Object.prototype.hasOwnProperty.call(PLOT_PRESET_RENAME, key)
-    ? PLOT_PRESET_RENAME[key] : name;
-}
-var PLOT_PRESET_LOCAL = [
-  { name: 'Linear Custom (+220%)', c: [[0,0,0],[2300,0,0],[2300,-7300,0],[0,-5650,0]] }
-];
 // The bundled copy is the first frame's list and the offline fallback. The published
 // plotPresets.ini is authoritative and is fetched once per load; GitHub Pages sends
 // Access-Control-Allow-Origin: *, so this works from file:// too. Schema:
-// PresetName,P0x,P0y,P1x,P1y,P2x,P2y,P3x,P3y - one row per preset, dropdown order
-// follows the file, "N/A" is hardcoded first.
+// PresetName,P0x,P0y,P1x,P1y,P2x,P2y,P3x,P3y with an optional trailing Frac column:
+// 9 fields (or a blank 10th) use the median 0.5. One row per preset, dropdown order
+// follows the file, "N/A" is hardcoded first. No renames or page-local presets are added.
 var PLOT_PRESET_FALLBACK = [
-  { name: 'Linear 2CP (+90%)',               c: [[0,0,0],[2300,0,0],[2300,-4600,0],[0,-4600,0]] },
-  { name: 'Linear (H+S)/6H (+110%)',         c: [[0,0,0],[1500,0,0],[1500,-6600,0],[0,-6600,0]] },
+  { name: 'Linear 2CP (+90%)',               c: [[0,0,0],[2300,0,0],[2300,-4600,0],[0,-4600,0]], frac: 0.5 },
+  { name: 'Linear (H+S)/6H (+110%)',         c: [[0,0,0],[1500,0,0],[1500,-6600,0],[0,-6600,0]], frac: 0.5 },
   // A trapezoid: P2 sits deeper than P3, so presetEdgeDims() treats it as non-rectangular.
-  { name: 'Linear Custom (+120%)',           c: [[0,0,0],[2300,0,0],[2300,-5365,0],[0,-4598,0]] },
-  { name: 'Linear 1F/7F (+130%)',            c: [[0,0,0],[1200,0,0],[1200,-8400,0],[0,-8400,0]] },
-  PLOT_PRESET_LOCAL[0],
-  { name: 'Square 4CP (+290%)',              c: [[0,0,0],[4600,0,0],[4600,-4600,0],[0,-4600,0]] },
+  { name: 'Linear Custom (+120%)',           c: [[0,0,0],[2300,0,0],[2300,-5365,0],[0,-4598,0]], frac: 0.5 },
+  { name: 'Linear 1F/7F (+130%)',            c: [[0,0,0],[1200,0,0],[1200,-8400,0],[0,-8400,0]], frac: 0.5 },
+  { name: 'Linear Custom (+220%)',           c: [[0,0,0],[2300,0,0],[2300,-7300,0],[0,-5650,0]], frac: 0.725 },
+  { name: 'Square 4CP (+290%)',              c: [[0,0,0],[4600,0,0],[4600,-4600,0],[0,-4600,0]], frac: 0.5 },
   // Each triangle puts P3 on the street line LEFT of P0, so the quad reaches negative world
   // X; the preview and ruler both take their bounds from the corner bbox, so no extra guard.
-  { name: 'Triangle Solution 4F/2CP (+140%)', c: [[0,0,0],[2300,0,0],[2300,-4600,0],[-2500,0,0]] },
-  { name: 'Triangle Solution 2CP/2CPR (+150%)', c: [[0,0,0],[2300,0,0],[2300,-4600,0],[-2650,0,0]] },
-  { name: 'Triangle Solution 5H (+250%)',    c: [[0,0,0],[2300,0,0],[2300,-5500,0],[-3200,0,0]] },
-  { name: 'Triangle Solution 2.5CP (+290%)', c: [[0,0,0],[2300,0,0],[2300,-5750,0],[-3450,0,0]] },
-  { name: 'Tacticat BFD (+400%)',            c: [[0,0,0],[6900,0,0],[4600,-4600,0],[2300,-4600,0]] }
+  { name: 'Triangle Solution 4F/2CP (+140%)', c: [[0,0,0],[2300,0,0],[2300,-4600,0],[-2500,0,0]], frac: 0.5 },
+  { name: 'Triangle Solution 2CP/2CPR (+150%)', c: [[0,0,0],[2300,0,0],[2300,-4600,0],[-2650,0,0]], frac: 0.5 },
+  { name: 'Triangle Solution 5H (+250%)',    c: [[0,0,0],[2300,0,0],[2300,-5500,0],[-3200,0,0]], frac: 0.5 },
+  { name: 'Triangle Solution 2.5CP (+290%)', c: [[0,0,0],[2300,0,0],[2300,-5750,0],[-3450,0,0]], frac: 0.5 },
+  { name: 'Tacticat BFD (+400%)',            c: [[0,0,0],[6900,0,0],[4600,-4600,0],[2300,-4600,0]], frac: 0.5 }
 ];
+var PLOT_PRESET_HEADER_10 = PLOT_PRESET_HEADER.concat(['frac']);
 var PLOT_PRESETS = PLOT_PRESET_FALLBACK;      // current list; the fetched one replaces it
 var PLOT_PRESET_WARN = '';                    // last warning text, for syncPlotUI visibility
 
 function plotPresetEsc(s){
   return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+function plotPresetFrac(p){
+  if (!p || p.frac === undefined || p.frac === null || p.frac === '') return 0.5;
+  var f = Number(p.frac);
+  return isFinite(f) ? Math.max(0, Math.min(1, f)) : 0.5;
 }
 function plotPresetCsvSplit(line){
   var out = [], cur = '', q = false;
@@ -4237,13 +4191,19 @@ function parsePlotPresetCsv(text){
   if (!rows.length) return { presets: [], errors: ['the file is empty'] };
   var head = rows.shift();
   var got = head.f.map(function(s){ return s.trim().toLowerCase(); }).join(',');
-  if (got !== PLOT_PRESET_HEADER.join(','))
-    return { presets: [], errors: ['header must be ' + PLOT_PRESET_HEADER.join(',') +
-      ' (found ' + head.f.join(',') + ')'] };
+  var hasFrac = false;
+  if (got === PLOT_PRESET_HEADER.join(',')) hasFrac = false;
+  else if (got === PLOT_PRESET_HEADER_10.join(',')) hasFrac = true;
+  else return { presets: [], errors: ['header must be ' + PLOT_PRESET_HEADER.join(',') +
+      ' or ' + PLOT_PRESET_HEADER_10.join(',') + ' (found ' + head.f.join(',') + ')'] };
   var presets = [], seen = Object.create(null);
   for (i=0;i<rows.length;i++){
     var r = rows[i], f = r.f, tag = 'row ' + r.n + ': ';
-    if (f.length !== 9){ errors.push(tag + 'expected 9 fields, found ' + f.length); continue; }
+    if (hasFrac ? (f.length !== 9 && f.length !== 10) : f.length !== 9){
+      errors.push(tag + (hasFrac ? 'expected 9 or 10 fields, found ' : 'expected 9 fields, found ') +
+        f.length);
+      continue;
+    }
     var name = String(f[0]).trim();
     if (!name){ errors.push(tag + 'empty preset name'); continue; }
     var nums = [], bad = null;
@@ -4253,6 +4213,18 @@ function parsePlotPresetCsv(text){
       nums.push(v);
     }
     if (bad){ errors.push(tag + bad + ' is not a number'); continue; }
+    var frac = 0.5;
+    if (hasFrac && f.length === 10){
+      var fraw = String(f[9]).trim();
+      if (fraw !== ''){
+        var fv = Number(fraw);
+        if (!isFinite(fv) || fv < 0 || fv > 1){
+          errors.push(tag + 'FRAC must be a number in 0..1');
+          continue;
+        }
+        frac = fv;
+      }
+    }
     var c = [[nums[0],nums[1],0],[nums[2],nums[3],0],[nums[4],nums[5],0],[nums[6],nums[7],0]];
     if (!B.isSimpleQuad(c)){ errors.push(tag + name + ' - self-intersecting outline'); continue; }
     if (B.winding(c) >= 0){
@@ -4269,7 +4241,7 @@ function parsePlotPresetCsv(text){
       if (Math.abs(said - real) > 0.5)
         errors.push(tag + name + ' - name says +' + said + '% but the shape is +' + real + '%');
     }
-    presets.push({ name: name, c: c });
+    presets.push({ name: name, c: c, frac: Math.round(frac * 1e9) / 1e9 });
   }
   if (!presets.length && !errors.length) errors.push('the file has no presets');
   return { presets: presets, errors: errors };
@@ -4308,26 +4280,6 @@ function applyPlotPresetList(res, notes){
     list = PLOT_PRESET_FALLBACK.slice();
     out.push('using the bundled preset list');
   }
-  for (var rn=0; rn<list.length; rn++) list[rn].name = plotPresetCanonicalName(list[rn].name);
-  // Keep page-local presets visible after the published list replaces the fallback; match
-  // by name or corners so a future upstream row never duplicates. A local Linear preset
-  // is kept as the last Linear row in the list (before Square/Triangle/Tacticat rows).
-  for (var lpi=0; lpi<PLOT_PRESET_LOCAL.length; lpi++){
-    var lp = PLOT_PRESET_LOCAL[lpi], at = -1;
-    for (var lpj=0; lpj<list.length; lpj++)
-      if (String(list[lpj].name || '').toLowerCase() === lp.name.toLowerCase() ||
-          plotSameCorners(list[lpj].c, lp.c)){ at = lpj; break; }
-    if (at >= 0) list.splice(at, 1);
-    var lrow = { name: lp.name, c: lp.c.map(function(q){ return q.slice(); }) };
-    if (/^Linear\b/i.test(lp.name)){
-      var lastLin = -1;
-      for (var lk=0; lk<list.length; lk++)
-        if (/^Linear\b/i.test(String(list[lk].name || ''))) lastLin = lk;
-      list.splice(lastLin >= 0 ? lastLin + 1 : list.length, 0, lrow);
-    } else {
-      list.splice(at >= 0 ? Math.min(at, list.length) : list.length, 0, lrow);
-    }
-  }
   if (PLOT_STATE.preset >= 0){
     var cur = PLOT_PRESETS[PLOT_STATE.preset];
     var ni = cur ? plotFindPresetByCorners(list, cur.c) : -1;
@@ -4363,7 +4315,7 @@ function loadPlotPresets(){
 window.__plotPresets = {
   parse: parsePlotPresetCsv,
   apply: function(text, notes){ applyPlotPresetList(parsePlotPresetCsv(text), notes || []); },
-  list: function(){ return PLOT_PRESETS.map(function(p){ return { name: p.name, c: p.c }; }); },
+  list: function(){ return PLOT_PRESETS.map(function(p){ return { name: p.name, c: p.c, frac: p.frac }; }); },
   url: PLOT_PRESET_URL
 };
 // Floors come from the MLBP build the user maintains (MIN_FRONTAGE_SQ = 2300 there).
@@ -4494,7 +4446,8 @@ function buildPlotModel(corners, frac){
 }
 function plotSig(){
   var c = plotCorners();
-  var s = PLOT_STATE.mode + '|' + PLOT_STATE.preset + '|' + PLOT_STATE.square + '|0.5';
+  var s = PLOT_STATE.mode + '|' + PLOT_STATE.preset + '|' + PLOT_STATE.square + '|' +
+          PLOT_STATE.frac;
   for (var i=0;i<c.length;i++) s += '|' + c[i][0].toFixed(1) + ',' + c[i][1].toFixed(1);
   return s;
 }
@@ -4502,7 +4455,7 @@ function ensurePlotModel(force){
   var sig = plotSig();
   if (!force && PLOT_STATE.model && PLOT_STATE.model.ok && PLOT_STATE.model.sig === sig)
     return PLOT_STATE.model;
-  var m = buildPlotModel(plotCorners(), 0.5);
+  var m = buildPlotModel(plotCorners(), PLOT_STATE.frac);
   m.sig = sig;
   m.extMod = m.ok ? plotExtMod(m.extArea) : null;
   PLOT_STATE.model = m;
@@ -4600,22 +4553,142 @@ function walkingPlotScore(m){
 //   Square off: frontage fixed, sweep LENGTH from 2300.
 //   Square on : sweep FRONTAGE from 2300, length follows.
 //   Terminal: the buildable Edge-grid plot maximizing walkingPlotScore (cheap builds,
-//   no simulation); reaching the plot ceiling (or the 8,000-plant cap) still caps it.
+//   no simulation); the plot length ceiling still caps it.
 var plotSweepRun = null, plotSweepAbort = false;
 // Plot-sweep fill: one job per plot, carrying its own node coordinates. The worker core
 // already understands `d.plot` (NODE_X/NODE_Y/SHED_PT/HOUSE_PT), so the pool can run an
 // MLBP yard exactly like the page thread does.
 var plotSweepJobs = null;
+// Dynamic scheduler priority for the v16 plot sweep:
+//  1. Unassigned boundary seeds (first wave; reference, terminal, interior boundaries).
+//  2. Target block unknown: smallest unsimulated plot ascending (fast, useful low end).
+//  3. Target block known, special not found: radial probes around the interpolated crossing
+//     x, x-1, x+1, x-2, x+2 ... inside the target block; fallback smallest <= target.hi.
+//  4. Special found: smallest unsimulated plot <= cutoff (queued tail jobs > cutoff are
+//     cancelled; completed and in-flight tail points are never discarded).
+function plotNextJob(J){
+  if (!J || J.noMore || J.pend <= 0) return null;
+  var i, j;
+  if (J.seeds){
+    for (i=0; i<J.seeds.length; i++){
+      j = J.seeds[i];
+      if (j && j.state === 0) return j;
+    }
+  }
+  if (J.cutoffV != null){
+    for (i=0; i<J.jobs.length; i++){
+      j = J.jobs[i];
+      if (j.state === 0) return j;
+    }
+    return null;
+  }
+  if (!J.target){
+    for (i=0; i<J.jobs.length; i++){
+      j = J.jobs[i];
+      if (j.state === 0) return j;
+    }
+    return null;
+  }
+  if (J.probeJobs){
+    for (i=0; i<J.probeJobs.length; i++){
+      j = J.probeJobs[i];
+      if (j && j.state === 0 && j.v >= J.target.lo && j.v <= J.target.hi) return j;
+    }
+  }
+  for (i=0; i<J.jobs.length; i++){
+    j = J.jobs[i];
+    if (j.state === 0 && j.v <= J.target.hi) return j;
+  }
+  return null;
+}
+function plotSweepJobPct(J, job){
+  if (!J || !job || !job.pt) return null;
+  var ref = J.jobMap ? J.jobMap[J.refV] : null;
+  if (!ref || !ref.pt) return null;
+  var a = job.pt, b = ref.pt;
+  if (!(a.plot && a.plot.area > 0) || !(b.plot && b.plot.area > 0) || !(b.crop > 0)) return null;
+  var r = (a.crop / a.plot.area) / (b.crop / b.plot.area);
+  return Math.round(r * 100);
+}
+// Called whenever a worker result is recorded. Detects the target block from completed
+// boundary seeds and, once a completed qualifying -> unqualifying adjacent pair is found
+// inside it, sets the cutoff and cancels still-queued tail jobs (never in-flight/done).
+function plotSweepAfterResult(J){
+  if (!J || !J.jobMap) return;
+  var ref = J.jobMap[J.refV];
+  if (!ref || !ref.pt) return;
+  if (!J.target && J.boundaryV && J.boundaryV.length > 1){
+    var bv = J.boundaryV;
+    for (var i=1; i<bv.length; i++){
+      var prev = J.jobMap[bv[i-1]], cur = J.jobMap[bv[i]];
+      if (!prev || !prev.pt || !cur || !cur.pt) break;
+      var pct = plotSweepJobPct(J, cur);
+      if (pct == null) break;
+      if (pct < 100){
+        var prevPct = plotSweepJobPct(J, prev);
+        if (prevPct == null) prevPct = 100;
+        var lo = prev.v, hi = cur.v;
+        var denom = prevPct - pct;
+        var vx = (denom > 0) ? lo + (prevPct - 100) / denom * (hi - lo) : lo;
+        vx = Math.round(vx / EDGE_STEP_CM) * EDGE_STEP_CM;
+        if (vx < lo) vx = lo;
+        if (vx > hi) vx = hi;
+        J.target = {lo:lo, hi:hi, loPct:prevPct, hiPct:pct, estimateV:vx};
+        var cidx = Math.round(vx / EDGE_STEP_CM);
+        var lidx = Math.round(lo / EDGE_STEP_CM), hidx = Math.round(hi / EDGE_STEP_CM);
+        var probe = [], pseen = {};
+        function addProbe(ix){
+          if (ix < lidx || ix > hidx) return;
+          var pj = J.jobMap[ix * EDGE_STEP_CM];
+          if (pj && !pseen[pj.v]){ pseen[pj.v] = 1; probe.push(pj); }
+        }
+        addProbe(cidx);
+        for (var d=1; d<=hidx-lidx; d++){ addProbe(cidx-d); addProbe(cidx+d); }
+        J.probeJobs = probe;
+        break;
+      }
+    }
+  }
+  if (J.target && J.cutoffV == null){
+    var tlo = J.target.lo, thi = J.target.hi;
+    for (var v=tlo; v<thi; v+=EDGE_STEP_CM){
+      var ja = J.jobMap[v], jb = J.jobMap[v+EDGE_STEP_CM];
+      if (!ja || !jb || !ja.pt || !jb.pt) continue;
+      var pa = plotSweepJobPct(J, ja), pb = plotSweepJobPct(J, jb);
+      if (pa == null || pb == null) continue;
+      if (pa >= 100 && pb < 100){
+        var cutoff = Math.min(J.terminalV, v + 5 * EDGE_STEP_CM);
+        J.specialV = v;
+        J.cutoffV = cutoff;
+        var cancelled = 0;
+        for (var ji=0; ji<J.jobs.length; ji++){
+          var jj = J.jobs[ji];
+          if (jj.state === 0 && !jj.seed && jj.v > cutoff){
+            jj.state = 3; cancelled++;
+          }
+        }
+        if (cancelled){
+          J.pend = Math.max(0, J.pend - cancelled);
+          J.total = Math.max(0, J.total - cancelled);
+        }
+        break;
+      }
+    }
+  }
+}
 function plotPump(w){
   var J = plotSweepJobs;
-  if (!J || !J.queue.length || !w.__ready || w.__busy) return;
-  plotDispatch(w, J, J.queue.shift());
+  if (!J || !w || !w.__ready || w.__busy || J.noMore) return false;
+  var job = plotNextJob(J);
+  if (!job) return false;
+  plotDispatch(w, J, job);
+  return true;
 }
-// Dispatch one job and record who owns it. Ownership is the sweep's whole bookkeeping: a job
-// is either in J.queue or in J.inflight, never nowhere.
+// Dispatch one job and record who owns it. job.state: 0 pending, 1 in-flight, 2 done, 3 cancelled.
 function plotDispatch(w, J, job){
   if (!J.inflight) J.inflight = {};
   w.__busy = true; w.__plotJob = job;
+  job.state = 1;
   if (job.startedAt == null) job.startedAt = performance.now();
   J.inflight[job.v] = job;
   try {
@@ -4624,26 +4697,21 @@ function plotDispatch(w, J, job){
   } catch (e){
     w.__busy = false; w.__plotJob = null; w.__ready = false;
     if (J.inflight[job.v] === job) delete J.inflight[job.v];
+    if (!job.done) job.state = 0;
     job.startedAt = null;
-    J.queue.unshift(job);
     J.failed = true;
   }
 }
-// A job whose owner vanished goes back to the front of the queue. pend already counts it,
-// so re-queueing never changes the outstanding total.
+// A job whose owner vanished becomes pending again; pend already counts it.
 function plotRequeue(J, job){
   if (!J || !job) return;
   if (J.inflight && J.inflight[job.v] === job) delete J.inflight[job.v];
   job.startedAt = null;
-  for (var i=0;i<J.queue.length;i++)
-    if (J.queue[i] === job || J.queue[i].v === job.v) return;
-  J.queue.unshift(job);
+  if (!job.done) job.state = 0;
 }
-// Ownership audit, run whenever a worker reports ready/result/error. It only reacts to
-// STATE: queued work goes to an idle ready worker; a job still owned while a ready worker
-// sits idle means its owner died or hung, so the idle worker gets a duplicate copy (first
-// result wins, at most one duplicate per job). A duplicate is only issued after the job has
-// run well past its expected cost, never merely because the queue momentarily reached zero.
+// Ownership audit, run whenever a worker reports ready/result/error. Feed every idle ready
+// worker from the dynamic priority; if no eligible pending work exists, an idle ready worker
+// gets one duplicate copy of an in-flight job only after it exceeds its grace timeout.
 var PLOT_DUP_GRACE_MS = 10000;
 function plotSweepJobGraceMs(J, job){
   var model = plotSweepCostModel(J && J.samples);
@@ -4656,14 +4724,15 @@ function plotSweepJobGraceMs(J, job){
 }
 function plotPoolCheck(J){
   if (!J || plotSweepJobs !== J || J.pend <= 0) return;
-  var i, w;
-  if (J.queue.length){
-    for (i=0;i<(simPool||[]).length;i++) plotPump(simPool[i]);
-    return;
+  var i, w, pumped = false;
+  for (i=0; i<(simPool||[]).length; i++){
+    w = simPool[i];
+    if (w.__ready && !w.__busy && plotPump(w)) pumped = true;
   }
+  if (pumped) return;
   if (J.noMore) return;
   var now = performance.now();
-  for (i=0;i<(simPool||[]).length;i++){
+  for (i=0; i<(simPool||[]).length; i++){
     w = simPool[i];
     if (!w.__ready || w.__busy) continue;
     var dup = null, id;
@@ -4679,8 +4748,7 @@ function plotPoolCheck(J){
     return;
   }
 }
-// Startup allowance only: a pool that has not answered its setup handshake in 4 s is dead
-// (the same rule the plant sweep uses). A READY worker is alive however long its plot takes.
+// Startup allowance only: a pool that has not answered its setup handshake in 4 s is dead.
 function plotReadyGuard(J){
   if (!J || plotSweepJobs !== J || J.pend <= 0) return;
   setTimeout(function(){
@@ -4689,8 +4757,8 @@ function plotReadyGuard(J){
     plotAbandonToSerial(J, 'workers never became ready');
   }, 4000);
 }
-// Hand the results so far to the job's own onDone with failed=true: fill() measures every
-// missing plot on the page thread and the seed pair re-runs missing seeds.
+// Hand results so far to the sweep's completion callback with failed=true; the callback
+// finishes missing planned jobs on the page thread in scheduler priority order.
 function plotAbandonToSerial(J, why){
   if (!J || plotSweepJobs !== J) return;
   plotSweepHeartbeatStop(J);
@@ -4698,56 +4766,6 @@ function plotAbandonToSerial(J, why){
   if (why) console.warn('[plot sweep] ' + why);
   var cb = J.onDone; J.onDone = null;
   if (cb) cb(J.results || [], true);
-}
-// Queue order for the fill:
-//  - worker pool: the first wave (one job per worker) is stratified evenly in log N so the
-//    ETA power-law fit gets samples across the whole range immediately; every remaining job
-//    is dispatched in LPT order (largest -> smallest), which keeps the pool finishing
-//    together. Only the first wave differs from pure LPT; see the ETA gate in plotSweepTick.
-//  - serial fallback: strict outside-in alternating starting from the smallest, so the
-//    first progress update is immediate and both endpoints are timed early.
-function orderPlotJobs(jobs, forPool, poolSize){
-  var arr = jobs.slice();
-  arr.sort(function(a,b){
-    var an = (a && a.n) || 0, bn = (b && b.n) || 0;
-    if (an !== bn) return bn - an;
-    return ((b && b.v) || 0) - ((a && a.v) || 0);
-  });
-  if (arr.length < 3) return forPool ? arr : arr.slice().reverse();
-  if (forPool){
-    var width = Math.max(2, Math.min(arr.length, poolSize || simPoolSize || 8));
-    if (arr.length <= width) return arr;
-    var logs = [], hiLog = -Infinity, loLog = Infinity, i;
-    for (i=0; i<arr.length; i++){
-      var lg = Math.log(Math.max(1, arr[i].n || 0));
-      logs.push(lg);
-      if (lg > hiLog) hiLog = lg;
-      if (lg < loLog) loLog = lg;
-    }
-    var used = {}, picked = [];
-    for (var s=0; s<width; s++){
-      var target = hiLog - (hiLog - loLog) * s / (width - 1);
-      var bi = -1, bd = Infinity;
-      for (i=0; i<arr.length; i++){
-        if (used[i]) continue;
-        var d = Math.abs(logs[i] - target);
-        if (d < bd){ bd = d; bi = i; }
-      }
-      if (bi < 0) break;
-      used[bi] = true; picked.push(bi);
-    }
-    picked.sort(function(a,b){ return a - b; });
-    var out = [];
-    for (i=0; i<picked.length; i++) out.push(arr[picked[i]]);
-    for (i=0; i<arr.length; i++) if (!used[i]) out.push(arr[i]);
-    return out;
-  }
-  var asc = arr.slice().reverse(), alt = [], lo = 0, hi = asc.length - 1;
-  while (lo <= hi){
-    alt.push(asc[lo++]);
-    if (lo <= hi) alt.push(asc[hi--]);
-  }
-  return alt;
 }
 // Fit worker-reported simulate times to t = a * N^p. Power law (a monomial polynomial)
 // tracks the engine's measured cost much better than an exponential, and the per-sweep
@@ -4808,7 +4826,13 @@ function plotSweepEtaMs(J, now, threads){
     for (var ak=1; ak<threads; ak++) if (free[ak] < free[aw]) aw = ak;
     free[aw] = Math.max(free[aw], now + active[ai]);
   }
-  var q = J.queue || [];
+  var q = [];
+  if (J.jobs){
+    for (var qj=0; qj<J.jobs.length; qj++){
+      var qjob = J.jobs[qj];
+      if (qjob && qjob.state === 0) q.push(qjob);
+    }
+  } else q = J.queue || [];
   for (var qi=0; qi<q.length; qi++){
     if (!q[qi]) continue;
     var pj = predMs(q[qi]);
@@ -4837,16 +4861,11 @@ function plotSweepTick(J){
   var busy = poolBusyCount();
   var threads = Math.max(1, Math.min(ready, total || 1, busy > 0 ? busy : ready));
   var eta = '';
-  // ETA fit needs a high-N timing as well as cheap samples: a power law fitted only to the
-  // fast low-N jobs that finish first extrapolates the wrong slope. Once a sample reaches
-  // the top 85% of the sweep's N range the estimate is trustworthy.
-  var etaReady = !!(J.samples && J.samples.length > 1);
-  if (etaReady && J.maxN > 0){
-    var topN = 0;
-    for (var si=0; si<J.samples.length; si++)
-      if (J.samples[si] && J.samples[si].n > topN) topN = J.samples[si].n;
-    if (topN < J.maxN * 0.85) etaReady = false;
-  }
+  // Show the ETA only after the first 8 completions (or all jobs if fewer): the boundary
+  // wave seeds include reference, terminal and interior samples across the whole range, so
+  // the power-law fit is already trained across the distribution.
+  var etaMin = Math.min(8, total || 8);
+  var etaReady = !!(J.samples && J.samples.length > 1 && (J.got || 0) >= etaMin);
   if (total > got && etaReady){
     var s = plotSweepEtaMs(J, performance.now(), threads) / 1000;
     if (s > 0){
@@ -4899,11 +4918,13 @@ function plotWorkerDone(w, d){
   if (held && held !== job && !held.done) plotRequeue(J, held);
   if (job.done){ plotPoolCheck(J); return; }     // second copy of an already-accepted job
   job.done = true;
+  job.state = 2;
   if (d.err){ J.failed = true; }
   else if (d.pt){
     var pt = d.pt;
     pt.plot = {v: job.v, w: job.w, l: job.l, n: job.n,
                area: job.area, ext: job.ext, mod: job.mod};
+    job.pt = pt;
     J.results.push(pt);
     if (d.ms > 0 && isFinite(d.ms) && job.n > 0){
       if (!J.samples) J.samples = [];
@@ -4911,7 +4932,8 @@ function plotWorkerDone(w, d){
     }
   }
   J.got = (J.got || 0) + 1;
-  J.pend--;
+  J.pend = Math.max(0, J.pend - 1);
+  plotSweepAfterResult(J);
   if (J.pend > 0){
     plotPump(w);
     plotPoolCheck(J);
@@ -4950,12 +4972,7 @@ function startPlotSweep(){
   var sq = !!(document.getElementById('makeSquare').checked);
   var baseW = PLOT_STATE.w, baseL = PLOT_STATE.l;
   LIMIT_LOG_SETUP = logSetupNow();
-  // The plot axis is walked on the same 100 cm grid plotCornersFromEdge() builds. Edge
-  // dimensions are whole metres, so a 10 cm walk only sampled the same rounded plot ten
-  // times and then stored its first ...50 cm request as the point's v. The curve is spaced
-  // in plants (plotNStep), not centimetres.
   var axisMin = 2300, axisMax = sq ? PLOT_MAX : PLOT_MAX_LENGTH, stepCm = EDGE_STEP_CM;
-  var nStep = plotNStep;
   var pts = [], seenV = {};
   var limitV = null, capAtCeiling = false, failure = null, ceilingReason = null;
   var t0 = performance.now();
@@ -4969,9 +4986,6 @@ function startPlotSweep(){
     if (sq){ PLOT_STATE.w = a; PLOT_STATE.l = a; }
     else { PLOT_STATE.w = baseW; PLOT_STATE.l = a; }
   }
-  // The model rounds Edge dimensions to whole metres. The sweep now walks that same
-  // 100 cm grid, so the requested and actual sizes are equal; actualDims() still reads the
-  // corners the model actually used and remains the authority for every stored point.
   function actualDims(m){
     var c = (m && m.corners) || plotCorners();
     var w = Math.sqrt(Math.pow(c[1][0]-c[0][0],2) + Math.pow(c[1][1]-c[0][1],2));
@@ -4991,8 +5005,7 @@ function startPlotSweep(){
     }
     finishPlotSweep(pts, limitV, capAtCeiling, sq, failure, t0, ceilingReason, sweepSetup);
   }
-  // Runs one already-built plot on this thread: used when there is no worker pool, and to
-  // repair any job a worker failed to deliver.
+  // Runs one prebuilt plot on this thread: serial path and worker-failure repair.
   function applyJobSim(j){
     N = j.n; NODE_X = j.x; NODE_Y = j.y;
     SHED_PT = j.shed; HOUSE_PT = j.house;
@@ -5000,93 +5013,131 @@ function startPlotSweep(){
     simulate();
     var pt = measureRun(aggregate());
     pt.plot = {v:j.v, w:j.w, l:j.l, n:j.n, area:j.area, ext:j.ext, mod:j.mod};
-    pts.push(pt); seenV[j.v] = pt;
+    pts.push(pt); seenV[j.v] = pt; j.pt = pt;
+    return pt;
   }
   function fill(){
-    // Walk the axis on the 100 cm Edge grid and choose ONE point per step of the plant count.
-    // The plot's plant count only exists in jumps (70, 78, 94, 104, 120 ... +8, +16, +10),
-    // so "a step of N" cannot be hit exactly. The rule is therefore: take the available
-    // count CLOSEST to lastN + nStep. A +8 jump is taken when the alternative is +24, and
-    // an exact +10 wins outright; a bigger nStep skips more counts, a smaller one takes
-    // them all. The limit itself is always measured.
-    // The fills are independent, so they go to the worker pool: build every candidate here
-    // (cheap, no simulation), then dispatch the simulations.
-    var jobs = [], lastN = -1, best = null, a = axisMin;
-    function queue(cand){
-      var cnt = cand.cnt, X = new Float64Array(cnt), Y = new Float64Array(cnt);
-      for (var q=0; q<cnt; q++){ X[q] = cand.m.plants.points[q][0]; Y[q] = cand.m.plants.points[q][1]; }
-      var dims = actualDims(cand.m);
-      jobs.push({v:cand.a, w:dims.w, l:dims.l, n:cnt, area:cand.m.plotArea,
-                 ext:cand.m.extArea, mod:cand.m.extMod, x:X, y:Y,
-                 shed:{x:cand.m.shedPt.x, y:cand.m.shedPt.y}, house:{x:cand.m.house.x, y:cand.m.house.y}});
-      lastN = cnt;
-    }
+    // Strict 100 cm grid: build every Edge-grid plot from axisMin to the WTS terminal.
+    var jobs = [], jobMap = {}, a = axisMin;
     while (a <= limitV){
-      if (seenV[a]){ lastN = seenV[a].plot.n; best = null; a += stepCm; continue; }
       var m = build(a);
       if (!m.ok){ failure = {v:a, reason:m.reason}; return done(); }
       var cnt = m.plants.count;
-      if (cnt > PLANT_HARD){ capAtCeiling = true; limitV = a - stepCm; break; }
-      if (cnt === lastN){ a += stepCm; continue; }           // same yard, nothing new
-      var atLimit = (a === limitV);
-      var delta = cnt - lastN;
-      var cand = {a:a, m:m, cnt:cnt, delta:delta, w:PLOT_STATE.w, l:PLOT_STATE.l};
-      if (!atLimit && delta < nStep){
-        // Below the target: keep the closest one and keep walking.
-        if (!best || delta > best.delta) best = cand;
-        a += stepCm;
-        continue;
+      var X = new Float64Array(cnt), Y = new Float64Array(cnt);
+      for (var q=0; q<cnt; q++){
+        X[q] = m.plants.points[q][0]; Y[q] = m.plants.points[q][1];
       }
-      if (best && (nStep - best.delta) < (delta - nStep)){
-        // The lower count is closer to the target than this overshoot: take it, then look
-        // at this same build again against the new lastN.
-        queue(best); best = null;
-        continue;
-      }
-      queue(cand); best = null;
+      var dims = actualDims(m);
+      var job = {v:a, w:dims.w, l:dims.l, n:cnt, area:m.plotArea, ext:m.extArea, mod:m.extMod,
+                 x:X, y:Y, shed:{x:m.shedPt.x, y:m.shedPt.y}, house:{x:m.house.x, y:m.house.y},
+                 state:0, done:false, pt:null, seed:false};
+      jobs.push(job); jobMap[a] = job;
       a += stepCm;
     }
     if (!jobs.length) return done();
-    function seq(){
-      var order = orderPlotJobs(jobs, false), n0 = 0;
-      for (var j=0; j<order.length; j++){
-        if (seenV[order[j].v]) continue;
-        applyJobSim(order[j]);
-        n0++;
-        showProgress(true, 'Plot sweep ' + n0 + '/' + jobs.length + ' \u00b7 page thread');
-      }
-      done();
-    }
     if (plotSweepAbort){ plotSweepAbort = false; return done(); }
     var pool = null;
     try { pool = ensurePool(); } catch (e){ pool = null; }
-    if (!pool || !pool.length) return seq();
-    try { sendSetup(); } catch (e){}          // workers may hold an older CFG
+    var maxThreads = Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 4) - 2));
+    if (pool && pool.length && pool.length < maxThreads) maxThreads = pool.length;
     var maxJobN = 0;
     for (var jn=0; jn<jobs.length; jn++) if ((jobs[jn].n || 0) > maxJobN) maxJobN = jobs[jn].n || 0;
-    plotSweepJobs = {
-      kind: 'fill',
-      queue: orderPlotJobs(jobs, true, pool.length), pend: jobs.length, results: [], failed: false,
-      got: 0, total: jobs.length, workers: pool.length, maxN: maxJobN, t0: performance.now(),
-      samples: [],
-      onDone: function(results, failed){
-        for (var r=0; r<results.length; r++){ pts.push(results[r]); seenV[results[r].plot.v] = results[r]; }
-        if (failed) for (var j2=0; j2<jobs.length; j2++) if (!seenV[jobs[j2].v]) applyJobSim(jobs[j2]);
-        done();
+    // Reference seed: Stage 1 geometry found the largest +0% plot; fallback is the smallest
+    // buildable plot (same rule as rleRefPlot when no mod==1 exists).
+    var seedRefV = (refA != null && jobMap[refA]) ? refA
+                 : ((minA != null && jobMap[minA]) ? minA : jobs[0].v);
+    // Equal blocks along the 100 cm grid between reference and terminal. Number of blocks =
+    // maximum worker threads (actual pool size; 1 in serial fallback).
+    var idx0 = Math.round(seedRefV / stepCm), idx1 = Math.round(limitV / stepCm);
+    var span = idx1 - idx0;
+    var nBlocks = span > 0 ? Math.min(maxThreads, span) : 0;
+    var boundaryV = [];
+    if (nBlocks > 0){
+      for (var bk=0; bk<=nBlocks; bk++){
+        var bi = (bk === 0) ? idx0 : ((bk === nBlocks) ? idx1 : idx0 + Math.round(span * bk / nBlocks));
+        if (bi > idx1) bi = idx1;
+        var bv = bi * stepCm;
+        if (jobMap[bv] && (boundaryV.length === 0 || boundaryV[boundaryV.length-1] !== bv)) boundaryV.push(bv);
       }
+      if (jobMap[limitV] && boundaryV[boundaryV.length-1] !== limitV) boundaryV.push(limitV);
+    } else if (jobMap[seedRefV]) boundaryV = [seedRefV];
+    // Seed dispatch order: reference, terminal, then interior boundaries largest -> smallest,
+    // so an instantly-free reference worker picks up the smallest boundary first.
+    var seeds = [], seenSeed = {};
+    function addSeed(v){
+      var sj = jobMap[v];
+      if (!sj || seenSeed[v]) return;
+      seenSeed[v] = 1; sj.seed = true; seeds.push(sj);
+    }
+    if (boundaryV.length){
+      addSeed(boundaryV[0]);
+      if (boundaryV.length > 1) addSeed(boundaryV[boundaryV.length-1]);
+      for (var sk=boundaryV.length-2; sk>=1; sk--) addSeed(boundaryV[sk]);
+    }
+    addSeed(seedRefV);
+    addSeed(limitV);
+    var J = {
+      kind:'fill', jobs:jobs, jobMap:jobMap, inflight:{},
+      pend:jobs.length, total:jobs.length, got:0, results:[], failed:false,
+      workers:maxThreads, maxN:maxJobN, t0:performance.now(), samples:[],
+      seeds:seeds, boundaryV:boundaryV, refV:seedRefV, terminalV:limitV,
+      target:null, cutoffV:null, specialV:null, probeJobs:null,
+      noMore:false, onDone:null
     };
-    plotSweepTick(plotSweepJobs);
-    for (var i=0; i<pool.length; i++) plotPump(pool[i]);
-    plotSweepHeartbeatStart(plotSweepJobs);
-    // No compute deadline: ownership drives the sweep from here. The ready guard covers a
-    // pool that never answers its setup handshake; after that, results, errors and ready
-    // messages all run the audit, and a ready worker is alive however long its plot takes.
-    plotReadyGuard(plotSweepJobs);
+    function finishResults(results, failed){
+      for (var r=0; r<results.length; r++){
+        var rp = results[r];
+        if (!rp || !rp.plot || seenV[rp.plot.v]) continue;
+        pts.push(rp); seenV[rp.plot.v] = rp;
+      }
+      if (failed || J.failed){
+        // Repair every planned non-cancelled job with no result on the page thread in the
+        // same dynamic priority order, then finish.
+        for (var k=0; k<J.jobs.length; k++){
+          var jj = J.jobs[k];
+          if (jj.state === 3) continue;
+          if (jj.pt){ jj.state = 2; jj.done = true; }
+          else jj.state = 0;
+        }
+        J.inflight = {};
+        J.pend = J.jobs.length;
+        while (true){
+          var job = plotNextJob(J);
+          if (!job) break;
+          job.state = 1;
+          applyJobSim(job);
+          job.done = true; job.state = 2;
+          plotSweepAfterResult(J);
+        }
+      }
+      done();
+    }
+    if (!pool || !pool.length){
+      while (true){
+        if (plotSweepAbort){ plotSweepAbort = false; return done(); }
+        var job = plotNextJob(J);
+        if (!job) break;
+        job.state = 1;
+        applyJobSim(job);
+        job.done = true; job.state = 2;
+        J.got++; J.pend = Math.max(0, J.pend - 1);
+        plotSweepAfterResult(J);
+        showProgress(true, 'Plot sweep ' + J.got + '/' + J.total + ' \u00b7 page thread');
+      }
+      return done();
+    }
+    try { sendSetup(); } catch (e){}
+    J.onDone = function(results, failed){ finishResults(results || [], failed); };
+    plotSweepJobs = J;
+    plotSweepTick(J);
+    for (var pi=0; pi<pool.length; pi++) plotPump(pool[pi]);
+    plotSweepHeartbeatStart(J);
+    plotReadyGuard(J);
   }
-  // Geometry-only terminal estimate: build every Edge-grid plot (cheap, no
-  // simulation), score its walking/output model, and fill to the plot with the
-  // highest predicted harvest rate. This replaces the blind coarse PPSU probes, so
-  // the fill's simulation count is known before the first simulation starts.
+  // Geometry-only Stage 1: score every Edge-grid plot; choose the WTS terminal and remember
+  // the largest +0% Ext Cost Modifier plot (or the smallest buildable plot fallback).
+  var refA = null, refL = -1, refArea = -1, refN = -1;
+  var minA = null, minL = Infinity, minArea = Infinity, minN = Infinity;
   afterPaint(function(){
     if (plotSweepAbort){ plotSweepAbort = false; return done(); }
     showProgress(true, 'Plot sweep: choosing terminal plot');
@@ -5096,6 +5147,19 @@ function startPlotSweep(){
       for (var a=axisMin; a<=axisMax; a+=stepCm){
         var mm = build(a);
         if (!mm || !mm.ok){ if (mm && mm.reason) lastReason = mm.reason; continue; }
+        var dm = actualDims(mm), cnt = mm.plants.count;
+        if (minA === null || dm.l < minL ||
+            (dm.l === minL && (mm.plotArea < minArea ||
+             (mm.plotArea === minArea && cnt < minN)))){
+          minA = a; minL = dm.l; minArea = mm.plotArea; minN = cnt;
+        }
+        if (mm.extMod === 1){
+          if (refA === null || dm.l > refL ||
+              (dm.l === refL && (mm.plotArea > refArea ||
+               (mm.plotArea === refArea && cnt > refN)))){
+            refA = a; refL = dm.l; refArea = mm.plotArea; refN = cnt;
+          }
+        }
         var sc = walkingPlotScore(mm);
         if (!sc) continue;
         if (sc.H > bestH){ bestH = sc.H; bestA = a; }
@@ -5135,7 +5199,7 @@ function finishPlotSweep(pts, limitV, capAtCeiling, sq, failure, t0, ceilingReas
   }
   var hinge = regionFit(p);
   limitFit = {pts:p, hinge:hinge,
-              hardTop:PLANT_HARD, square:sq, sig:limitSig(sq), simLabel:simLabelNow(),
+              hardTop:null, square:sq, sig:limitSig(sq), simLabel:simLabelNow(),
               setup:sweepSetup || null,
               capN:p[p.length-1].n, capAtCeiling:!!capAtCeiling, ppsuLimit:LIMIT_PPSU,
               step:plotNStep, rows:0, nw:NW, families:families,
@@ -7317,26 +7381,43 @@ function updateRefHoverAxisLabels(svg, xText, xPx, yLabels){
   }
 }
 // Reference plot for Relative Land Efficiency: the largest measured plot whose
-// Ext Cost Modifier is +0% (mod == 1), chosen by plot Length then area.
+// Ext Cost Modifier is +0% (mod == 1), chosen by plot Length then area. When no
+// measured plot has Ext Cost Modifier +0%, fall back to the smallest measured plot
+// (Length ascending, then area, then n).
 function rleRefPlot(fit){
   if (!fit || !fit.pts) return null;
-  var best = null;
+  var best = null, smallest = null;
   for (var i=0; i<fit.pts.length; i++){
     var p = fit.pts[i];
     if (!p || !p.plot || !(p.plot.area > 0)) continue;
+    var pl = (p.plot.l != null) ? +p.plot.l : 0;
+    if (!smallest){
+      smallest = p;
+    } else {
+      var sl = (smallest.plot.l != null) ? +smallest.plot.l : 0;
+      if (pl < sl ||
+          (pl === sl && (p.plot.area < smallest.plot.area ||
+           (p.plot.area === smallest.plot.area && p.n < smallest.n)))) smallest = p;
+    }
     var m = (p.plot.mod != null) ? p.plot.mod : 1;
     if (Math.abs(m - 1) > 1e-9) continue;
     if (!best){
       best = p;
       continue;
     }
-    var pl = (p.plot.l != null) ? +p.plot.l : 0;
     var bl = (best.plot.l != null) ? +best.plot.l : 0;
     if (pl > bl ||
         (pl === bl && (p.plot.area > best.plot.area ||
          (p.plot.area === best.plot.area && p.n > best.n)))) best = p;
   }
-  return best;
+  return best || smallest;
+}
+// True when the reference plot has Ext Cost Modifier > +0% (no +0% plot exists),
+// meaning the smallest measured plot is the fallback reference.
+function rleRefIsFallback(ref){
+  if (!ref || !ref.plot) return false;
+  var m = (ref.plot.mod != null) ? ref.plot.mod : 1;
+  return Math.abs(m - 1) > 1e-9;
 }
 function rleRatioOf(q, ref){
   if (!q || !q.plot || !(q.plot.area > 0) ||
@@ -7519,7 +7600,14 @@ function seriesBoxesHTML(overlayActive){
     // Relative Land Efficiency / Relative Seed Cost need a measured plot model.
     if ((bx[1] === 'land' || bx[1] === 'seed') &&
         !(limitFit && limitFit.plotMode)) continue;
-    var tip = bx[4] ? ' title="'+bx[4]+'"' : '';
+    var tipText = bx[4] || '';
+    var refFallback = !!(bx[1] === 'land' || bx[1] === 'seed') && limitFit &&
+                       rleRefIsFallback(rleRefPlot(limitFit));
+    if (refFallback && bx[1] === 'land')
+      tipText = 'How well the plot performs in terms of average vegetable output per unit area that the burgage plot uses, relative to the smallest measured plot (no +0% Ext Cost Modifier plot exists), which is defined as 100%.';
+    if (refFallback && bx[1] === 'seed')
+      tipText = 'Seed cost per unit of vegetable output relative to the smallest measured plot (no +0% Ext Cost Modifier plot exists), which is defined as 100%.';
+    var tip = tipText ? ' title="'+tipText+'"' : '';
     h += '<label for="'+bx[0]+'" style="margin-left:8px;white-space:nowrap;color:'+bx[3]+'"'+tip+'>'+
          '<input type="checkbox" id="'+bx[0]+'"'+(overlayActive ? ' disabled' : (SERIES[bx[1]] ? ' checked' : ''))+tip+
          ' style="vertical-align:-2px;margin-right:3px">'+bx[2]+'</label>';
@@ -7556,7 +7644,8 @@ function regionFit(pts){
   var m = pts.length;
   if (m < 10) return null;
   // v15 Advanced rule: Land Efficient Zone Min is the RLE reference plot (largest measured plot
-  // with Ext Cost Modifier +0%, mod == 1); Land Efficient Zone Max is the most productive plot
+  // with Ext Cost Modifier +0%, mod == 1, or the smallest measured plot when none has +0%);
+  // Land Efficient Zone Max is the most productive plot
   // (highest crop/yr) whose rounded integer Relative Land Efficiency is >= 100% against that
   // reference (ties pick the larger plot by Length, area, then n).
   // Gaps (intermediate points below 100%) stay inside the Min..Max Land Efficient Zone span.
@@ -9634,7 +9723,7 @@ var outMax = 0;
   if (SERIES.wpsu)     LEG.push(['line','Winter Plant Spot Utilization % (dashed)']);
   if (SERIES.turn)     LEG.push(['line','Avg Plant Spot Turnover /yr', '#00838f']);
   if (SERIES.land && rleRefRatio > 0){
-    LEG.push(['line','Good Relative Land Efficiency (better than largest +0% plot)', '#c2185b']);
+    LEG.push(['line','Good Relative Land Efficiency (better than '+(rleRefIsFallback(rleRef) ? 'smallest measured plot' : 'largest +0% plot')+')', '#c2185b']);
     LEG.push(['line','Bad RLE', '#c2185b', {dash:'2 4'}]);
   }
   if (SERIES.seed && refSeedScore > 0)
@@ -10151,7 +10240,9 @@ var outMax = 0;
     // exact boundary when clipping solid runs at the qualification edges.
     var solidLand = solidScorePathPolys(landPolys, 99.5, true);
     if (dLand || solidLand)
-      s += '<g><title>Relative Land Efficiency: vegetables per sqCP relative to the largest +0% Ext Cost Modifier plot (100%); solid inside the Land Efficient Zone, elsewhere solid at integer RLE &gt;=100% and dotted below</title>'+
+      s += '<g><title>Relative Land Efficiency: vegetables per sqCP relative to '+
+           (rleRefIsFallback(rleRef) ? 'the smallest measured plot (no +0% Ext Cost Modifier plot exists)' : 'the largest +0% Ext Cost Modifier plot')+
+           ' (100%); solid inside the Land Efficient Zone, elsewhere solid at integer RLE &gt;=100% and dotted below</title>'+
            (dLand ? '<path class="rleBad" d="'+dLand+'" fill="none" stroke="#c2185b" stroke-width="1.5" '+
                     'stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="2 4"/>' : '')+
            (solidLand ? '<path class="rleGood" d="'+solidLand+'" fill="none" stroke="#c2185b" stroke-width="1.5" '+
@@ -10164,7 +10255,9 @@ var outMax = 0;
       dSeed += (spi ? ' L' : 'M') + X(axisVal(pts[spi])).toFixed(1) + ' ' +
                YS((seedScores[spi] || 0) * 100).toFixed(1);
     var solidSeed = solidScorePath(seedScores);
-    s += '<g><title>Relative Seed Cost: seed cost per vegetable output relative to the largest +0% plot (100%); solid at or below 100%, dotted above</title>'+
+    s += '<g><title>Relative Seed Cost: seed cost per vegetable output relative to '+
+         (rleRefIsFallback(rleRef) ? 'the smallest measured plot (no +0% Ext Cost Modifier plot exists)' : 'the largest +0% plot')+
+         ' (100%); solid at or below 100%, dotted above</title>'+
          '<path d="'+dSeed+'" fill="none" stroke="#5c6bc0" stroke-width="1.5" '+
          'stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="2 4"/>'+
          (solidSeed ? '<path d="'+solidSeed+'" fill="none" stroke="#5c6bc0" stroke-width="1.5" '+
@@ -10219,7 +10312,11 @@ var outMax = 0;
          :        // The three limits, in one voice: what each size is, what it produces, and the
         // production factor that goes with it - the same measure the axis labels quote.
         '<div style="font-size:12px;color:#555;margin-top:3px;max-width:'+W+'px;white-space:normal">'+
-        '<div style="margin:4px 0">The shaded green area is the Land Efficient Zone and shows the range of plot sizes which make sense for this family configuration. The Minimum sensible size is the largest plot that is still +0% Seed Cost (there is no seed cost discount for smaller plots) while the Maximum sensible size is the most productive plot that is also as Land Efficient as the Minimum plot. Between these extremes is the Recommended plot that has the highest LE in the LE Zone.</div>'+
+        '<div style="margin:4px 0">The shaded green area is the Land Efficient Zone and shows the range of plot sizes which make sense for this family configuration. '+
+        (rleRefIsFallback(rleRef)
+          ? 'The Minimum sensible size is the smallest possible plot'
+          : 'The Minimum sensible size is the largest plot that is still +0% Seed Cost (there is no seed cost discount for smaller plots)')+
+        ' while the Maximum sensible size is the most productive plot that is also as Land Efficient as the Minimum plot. Between these extremes is the Recommended plot that has the highest LE in the LE Zone.</div>'+
         '<ul style="margin:4px 0;padding-left:18px">'+
         (function(){
           var hg = limitFit.hinge;
@@ -10256,7 +10353,9 @@ var outMax = 0;
             if (refPt){
               out += '<li><b>Minimum (Reference): '+sizeLabel(hg.zone1Min)+'</b>, output '+
                 '<b style="color:'+cropColor+'">'+refPt.crop+' '+cropName+'/yr</b>. '+
-                'The largest measured plot with Ext Cost Modifier +0%; it defines Relative Land Efficiency 100%.</li>';
+                (rleRefIsFallback(rleRef)
+                  ? 'The smallest measured plot; no plot has Ext Cost Modifier +0%, so it defines Relative Land Efficiency 100%.</li>'
+                  : 'The largest measured plot with Ext Cost Modifier +0%; it defines Relative Land Efficiency 100%.</li>');
             }
             var peakPt = peakLandEfficiencyPoint(limitFit, rleRef);
             if (peakPt){
@@ -10276,8 +10375,8 @@ var outMax = 0;
                   'The most productive plot that is at least as Land Efficient as the Min plot.</li>';
             }
           } else {
-            out += '<li><b>No Land Efficient Zone region at this run length.</b> No measured plot with Ext Cost Modifier +0% was found, '+
-              'so there is no RLE reference or Land Efficient Zone span.</li>';
+            out += '<li><b>No Land Efficient Zone region at this run length.</b> Fewer than 10 usable measured plots are available, '+
+              'so there is no Land Efficient Zone span.</li>';
           }
           return out;
         })()+'</ul>'+
@@ -10921,6 +11020,7 @@ function forcePlotForCacheSub(subEpoch){
   var changed = false;
   var rectM = /^rect:F(\d+)$/.exec(sub);
   if (sub === 'square' || rectM){
+    PLOT_STATE.frac = 0.5;
     if (PLOT_STATE.mode !== 'edge' || PLOT_STATE.preset >= 0 || PLOT_STATE.corners){
       PLOT_STATE.mode = 'edge'; PLOT_STATE.preset = -1; PLOT_STATE.corners = null;
       if (pm) pm.value = 'edge';
@@ -11157,6 +11257,7 @@ function beginCacheBrowse(target){
   return true;
 }
 var BATCH = null;
+var BATCH_AFTER_CLOSE = null;
 var EVERYTHING_FAMS = [1,2,3,4];
 function sizeCacheGet(key){
   var curE = modelEpochSig();
@@ -11805,6 +11906,9 @@ function openEverythingDialog(pre){
     if (veil.parentNode) veil.remove();
     setAppInert(false);
     document.body.style.overflow = oldOverflow;
+    var post = BATCH_AFTER_CLOSE;
+    BATCH_AFTER_CLOSE = null;
+    if (post) afterPaint(function(){ try { post(); } catch (e){} });
   }
   // Outside the card (the veil), or on the card background itself once every run has
   // finished: dismiss. During a run neither does anything.
@@ -12017,8 +12121,10 @@ async function startEverythingBatch(tasks, crops, plan, ui){
   if (!checkCacheEpochBeforeRun('everything', {plan:plan})) return;
   var shEl = document.getElementById('smallholding'), ymEl = document.getElementById('yieldMod');
   var csEl = document.getElementById('cropSelect');
+  BATCH_AFTER_CLOSE = null;
   BATCH = {tasks:tasks, plan:plan, i:0, count:plan.length,
            ui:ui || null, canceled:false, t0:performance.now(),
+           origLimitFit:limitFit,
            taskStart:0, currentRow:-1, etaTimer:null,
            cachedNow:false, cachedCount:0,
            origFam:document.getElementById('nFamilies').value,
@@ -12027,7 +12133,8 @@ async function startEverythingBatch(tasks, crops, plan, ui){
            origCropSel:csEl ? csEl.value : null,
            origPlot: {w:PLOT_STATE.w, l:PLOT_STATE.l,
              mode:PLOT_STATE.mode, preset:PLOT_STATE.preset, square:PLOT_STATE.square,
-             corners: PLOT_STATE.corners ? PLOT_STATE.corners.map(function(q){return q.slice();}) : null},
+             corners: PLOT_STATE.corners ? PLOT_STATE.corners.map(function(q){return q.slice();}) : null,
+             frac:PLOT_STATE.frac},
            saveWork0:saveWork, noLog:false};
   var ms = document.getElementById('makeSquare'); if (ms) ms.disabled = true;
   if (csEl) csEl.disabled = true;
@@ -12105,6 +12212,7 @@ function batchNext(){
     PLOT_STATE.mode = b.origPlot.mode; PLOT_STATE.preset = b.origPlot.preset;
     PLOT_STATE.square = b.origPlot.square;
     PLOT_STATE.corners = b.origPlot.corners ? b.origPlot.corners.map(function(q){return q.slice();}) : null;
+    PLOT_STATE.frac = (b.origPlot.frac !== undefined && b.origPlot.frac !== null) ? b.origPlot.frac : 0.5;
     var wEl = document.getElementById('plotW'), lEl = document.getElementById('plotL');
     if (wEl) wEl.value = String(PLOT_STATE.w);
     if (lEl) lEl.value = String(PLOT_STATE.l);
@@ -12141,10 +12249,14 @@ function cancelEverythingBatch(){
     var J = plotSweepJobs;
     if (J && J.kind === 'fill'){
       J.noMore = true;
-      var drop = J.queue.length;
-      J.queue.length = 0;
+      var drop = 0;
+      for (var cj=0; cj<(J.jobs||[]).length; cj++){
+        var cjob = J.jobs[cj];
+        if (cjob && cjob.state === 0){ cjob.state = 3; drop++; }
+      }
       J.pend = Math.max(0, J.pend - drop);
-      // All queued jobs were dropped and none is in flight: finish now.
+      J.total = Math.max(0, (J.total || 0) - drop);
+      // All pending jobs were dropped and none is in flight: finish now.
       if (J.pend <= 0){
         plotSweepHeartbeatStop(J);
         plotSweepJobs = null;
@@ -12181,14 +12293,45 @@ function batchFinish(failed){
   wireLimitBtn();
   var kind = b.canceled ? 'cancelled' : (failed ? 'failed' : 'done');
   var elapsed = performance.now() - b.t0;
+  if (b.canceled){
+    // Cancelled batch: restore the pre-batch setup and displayed chart without running the
+    // long synchronous final-yard simulation. This keeps the dialog responsive and makes
+    // Close clickable immediately after the in-flight sweep jobs stop.
+    var csR = document.getElementById('cropSelect');
+    if (csR && b.origCropSel !== null) csR.value = b.origCropSel;
+    var nfR = document.getElementById('nFamilies');
+    if (nfR && b.origFam !== null) nfR.value = b.origFam;
+    var shR = document.getElementById('smallholding');
+    if (shR) shR.checked = !!b.origSmall;
+    var ymR = document.getElementById('yieldMod');
+    if (ymR && b.origYM !== null) ymR.value = b.origYM;
+    if (b.origPlot){
+      PLOT_STATE.w = b.origPlot.w; PLOT_STATE.l = b.origPlot.l;
+      PLOT_STATE.mode = b.origPlot.mode; PLOT_STATE.preset = b.origPlot.preset;
+      PLOT_STATE.square = b.origPlot.square;
+      PLOT_STATE.corners = b.origPlot.corners ? b.origPlot.corners.map(function(q){return q.slice();}) : null;
+      PLOT_STATE.frac = (b.origPlot.frac !== undefined && b.origPlot.frac !== null) ? b.origPlot.frac : 0.5;
+      var wR = document.getElementById('plotW'), lR = document.getElementById('plotL');
+      if (wR) wR.value = String(PLOT_STATE.w);
+      if (lR) lR.value = String(PLOT_STATE.l);
+      try { plotSyncFields(); } catch (e){}
+    }
+    pullCfg();
+    limitFit = b.origLimitFit || null;
+    try { applyLayout(true); } catch (e){}
+    try { renderLimitBlock(); } catch (e){}
+    BATCH_AFTER_CLOSE = null;
+  }
   if (b.ui){
-    // Report completion before rendering the last yard; the final refresh can be a long
-    // page-thread simulation and must not hold the Cancel -> Close transition hostage.
     showProgress(false);
     b.ui.finish(kind, b.currentRow, b.i, b.count, elapsed, b.cachedCount);
-    afterPaint(function(){ refresh(); });
+    if (!b.canceled && !failed){
+      // Defer the heavy final-yard refresh until the dialog is closed, so Close stays
+      // clickable while the dialog is up. (Cancelled batches already restored above.)
+      BATCH_AFTER_CLOSE = function(){ refresh(); };
+    }
   } else {
-    refresh();
+    if (!b.canceled) refresh();
     showProgress(true, kind === 'done' ? 'Find Everything finished \u00b7 '+b.count+' runs' :
       (kind === 'cancelled' ? 'Find Everything cancelled' : 'Find Everything failed'));
     setTimeout(function(){ showProgress(false); }, 2400);
@@ -12420,6 +12563,7 @@ function plotDragApply(){
   var now = Date.now();
   if (now - PLOT_DRAG.last < 45) return;            // keep the rebuild off every pixel
   PLOT_DRAG.last = now;
+  try { syncPlotUrl(); } catch (eUrl){}
   ensurePlotModel(true);
   // MLBP redraws through an invalid intermediate shape: the plot and house follow the
   // corner and the extension line drops out when the gate fails.
@@ -12446,6 +12590,7 @@ function plotDragUp(){
   if (PLOT_DRAG.i === null) return;
   PLOT_DRAG.i = null;
   PLOT_PREVIEW.frozen = null;                       // release: view fits the new corners
+  try { syncPlotUrl(); } catch (eUrl2){}
   // A click without a move must not re-simulate: compare the corners with the ones the
   // drag started from.
   var moved = false, c0 = PLOT_DRAG.start;
@@ -13946,11 +14091,162 @@ document.getElementById('makeSquare').addEventListener('change', function(){
     syncPlotUI();
     refresh();
   });
+  applyPlotUrlState();          // optional ?c=P0x,P0y,...,P3y,frac forces Manual plot + seed
   plotBuildPresetOptions();     // bundled list first; the fetch replaces it when it lands
   wirePlotControls();
   syncPlotUI();
   loadPlotPresets();
 // ---------------------------------------------------------------- plot control (Advanced)
+// Optional link data: ?c=P0x,P0y,P1x,P1y,P2x,P2y,P3x,P3y[,frac] (or #c=...), comma
+// separated numbers, e.g. ?c=0,0,2300,0,2300,-7300,0,-5650,0.378. An 8-field value
+// defaults frac to 0.5. P0 is translated to (0,0) and the other corners move with it.
+// Valid input starts Manual mode; Manual keeps the URL updated and leaving Manual
+// removes the c parameter. Malformed c= is rejected, removed and shown as a warning.
+function plotUrlDecode(s){
+  try { return decodeURIComponent(String(s).replace(/\+/g, ' ')); }
+  catch (e){ return String(s); }
+}
+function plotUrlSegments(raw){
+  var out = [];
+  if (!raw) return out;
+  var parts = String(raw).split('&');
+  for (var i=0;i<parts.length;i++){
+    var seg = parts[i];
+    if (!seg) continue;
+    var eq = seg.indexOf('=');
+    var k = eq >= 0 ? seg.slice(0, eq) : seg;
+    var v = eq >= 0 ? seg.slice(eq + 1) : null;
+    out.push({raw:seg, key:plotUrlDecode(k).toLowerCase(),
+              hasVal:eq >= 0, val:eq >= 0 ? plotUrlDecode(v) : null});
+  }
+  return out;
+}
+function plotUrlRaw(){
+  var search = String(location.search || '').replace(/^\?/, '');
+  var hash = String(location.hash || '');
+  var hraw = hash.charAt(0) === '#' ? hash.slice(1) : hash;
+  var hashParams = hraw.indexOf('=') >= 0;
+  return { search:search, hash:hash, hraw:hraw, hashParams:hashParams,
+           qparts:plotUrlSegments(search),
+           hparts:hashParams ? plotUrlSegments(hraw) : [] };
+}
+function plotUrlFindC(){
+  var st = plotUrlRaw();
+  for (var i=0;i<st.qparts.length;i++)
+    if (st.qparts[i].key === 'c')
+      return {found:true, val:st.qparts[i].val, where:'query'};
+  if (st.hashParams)
+    for (var j=0;j<st.hparts.length;j++)
+      if (st.hparts[j].key === 'c')
+        return {found:true, val:st.hparts[j].val, where:'hash'};
+  return {found:false, val:null, where:''};
+}
+function plotUrlRound(v){
+  var n = Number(v);
+  if (!isFinite(n)) n = 0;
+  n = Number(n.toFixed(6));
+  return n === 0 ? 0 : n;
+}
+function parsePlotUrlState(){
+  try {
+    if (typeof location === 'undefined') return {status:'none'};
+    var hit = plotUrlFindC();
+    if (!hit.found) return {status:'none'};
+    if (hit.val === null || hit.val === undefined)
+      return {status:'error', error:'c has no value'};
+    var parts = String(hit.val).split(',');
+    if (parts.length === 8) parts.push('0.5');
+    if (parts.length !== 9)
+      return {status:'error', error:'expected 8 or 9 comma-separated numbers'};
+    var nums = [];
+    for (var i=0;i<9;i++){
+      var s = parts[i].trim();
+      if (!s || !/^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/.test(s))
+        return {status:'error', error:'invalid number in field ' + (i + 1)};
+      var n = Number(s);
+      if (!isFinite(n))
+        return {status:'error', error:'invalid number in field ' + (i + 1)};
+      nums.push(n);
+    }
+    var px = nums[0], py = nums[1];
+    var corners = [[0, 0, 0],
+      [plotUrlRound(nums[2] - px), plotUrlRound(nums[3] - py), 0],
+      [plotUrlRound(nums[4] - px), plotUrlRound(nums[5] - py), 0],
+      [plotUrlRound(nums[6] - px), plotUrlRound(nums[7] - py), 0]];
+    return { status:'ok', corners:corners,
+             frac:Math.max(0, Math.min(1, nums[8])) };
+  } catch (e2){ return {status:'error', error:'could not parse c'}; }
+}
+function plotUrlNum(v){
+  var n = Number(v);
+  if (!isFinite(n)) n = 0;
+  var s = n.toFixed(6);
+  if (s.indexOf('.') >= 0) s = s.replace(/0+$/, '').replace(/\.$/, '');
+  if (s === '-0' || s === '') s = '0';
+  return s;
+}
+function plotUrlCString(){
+  var c = plotCorners();
+  return ['0', '0',
+    plotUrlNum(c[1][0]), plotUrlNum(c[1][1]),
+    plotUrlNum(c[2][0]), plotUrlNum(c[2][1]),
+    plotUrlNum(c[3][0]), plotUrlNum(c[3][1]),
+    String(Number(PLOT_STATE.frac))].join(',');
+}
+function plotUrlNotice(msg){
+  var el = document.getElementById('plotUrlWarn');
+  if (!el) return;
+  el.textContent = msg || '';
+  el.title = msg || '';
+  el.style.display = msg ? '' : 'none';
+}
+function syncPlotUrl(){
+  try {
+    if (typeof location === 'undefined' || typeof history === 'undefined' ||
+        !history.replaceState) return;
+    var st = plotUrlRaw();
+    var want = PLOT_STATE.mode === 'manual' ? plotUrlCString() : null;
+    var keptQ = [], keptH = [];
+    for (var i=0;i<st.qparts.length;i++)
+      if (st.qparts[i].key !== 'c') keptQ.push(st.qparts[i].raw);
+    if (want !== null) keptQ.push('c=' + want);
+    for (var j=0;j<st.hparts.length;j++)
+      if (st.hparts[j].key !== 'c') keptH.push(st.hparts[j].raw);
+    var nextSearch = keptQ.length ? '?' + keptQ.join('&') : '';
+    var nextHash = st.hash;
+    if (st.hashParams) nextHash = keptH.length ? '#' + keptH.join('&') : '';
+    var next = location.pathname + nextSearch + nextHash;
+    var cur = location.pathname + location.search + location.hash;
+    if (next !== cur) history.replaceState(history.state, '', next);
+    if (want !== null) plotUrlNotice('');
+  } catch (e){}
+}
+function applyPlotUrlState(){
+  var res = parsePlotUrlState();
+  if (res.status === 'none') return false;
+  if (res.status === 'error'){
+    try { console.warn('[plot URL] c= rejected: ' + res.error); } catch (e){}
+    plotUrlNotice('Invalid plot URL c= data rejected and removed: ' + res.error + '.');
+    try { syncPlotUrl(); } catch (e2){}
+    return false;
+  }
+  plotUrlNotice('');
+  PLOT_STATE.mode = 'manual';
+  PLOT_STATE.preset = -1;
+  PLOT_STATE.square = false;
+  PLOT_STATE.corners = res.corners;
+  PLOT_STATE.frac = res.frac;
+  PLOT_STATE.squareFrom = null;
+  PLOT_STATE.squareFromPreset = -1;
+  PLOT_STATE.model = null;
+  PLOT_STATE.err = null;
+  var ms = document.getElementById('makeSquare'); if (ms) ms.checked = false;
+  var pm = document.getElementById('plotModeSel'); if (pm) pm.value = 'manual';
+  var pp = document.getElementById('plotPresetSel'); if (pp) pp.value = '-1';
+  try { plotSyncFields(); } catch (e3){}
+  try { syncPlotUI(); } catch (e4){}
+  return true;
+}
 // Reads the plot fields into PLOT_STATE, applying the MLBP floors. Corners are derived
 // from whatever owns the shape: a preset, a dragged quad, or frontage/length.
 function plotSyncFields(){
@@ -14061,6 +14357,7 @@ function syncPlotUI(){
   var ms = document.getElementById('plotModeSel'); if (ms) ms.value = PLOT_STATE.mode;
   var pw = document.getElementById('plotPresetWarn');
   if (pw) pw.style.display = PLOT_PRESET_WARN ? '' : 'none';
+  syncPlotUrl();
 }
 // Editing Frontage/Length while an edge rectangle preset is selected takes ownership of the
 // shape: the preset drops to N/A and the fields drive the rectangle from here. Non-rectangular
@@ -14088,7 +14385,8 @@ function wirePlotControls(){
       // (the edge fields would put the handles somewhere else and break the drag).
       PLOT_STATE.corners = plotCorners();
     } else {
-      // Entering Edge enforces Make Square.
+      // Entering Edge enforces Make Square and the default House.X seed.
+      PLOT_STATE.frac = 0.5;
       var sqM = document.getElementById('makeSquare');
       if (sqM) sqM.checked = true;
       PLOT_STATE.square = true;
@@ -14100,10 +14398,24 @@ function wirePlotControls(){
     PLOT_STATE.preset = parseInt(this.value, 10);
     if (PLOT_STATE.preset >= 0){
       var pr = PLOT_PRESETS[PLOT_STATE.preset];
-      if (pr) PLOT_STATE.corners = pr.c.map(function(q){ return q.slice(); });
+      if (pr){
+        PLOT_STATE.corners = pr.c.map(function(q){ return q.slice(); });
+        PLOT_STATE.frac = plotPresetFrac(pr);
+      } else {
+        PLOT_STATE.frac = 0.5;
+      }
       // A preset is an exact shape, so Make Square steps aside (MLBP does the same).
       var sq = document.getElementById('makeSquare');
       if (sq && sq.checked) sq.checked = false;
+      // Edge mode can only express an axis-aligned rectangle with the median seed .5.
+      // A non-rectangular preset, or any preset carrying a custom Frac, needs exact
+      // corners / its seed preserved, so switch to Manual (and let the URL ?c= sync).
+      if (PLOT_STATE.mode !== 'manual' &&
+          (!presetEdgeDims(PLOT_STATE.preset) || Math.abs(PLOT_STATE.frac - 0.5) > 1e-12)){
+        PLOT_STATE.mode = 'manual';
+        PLOT_STATE.squareFrom = null;
+        PLOT_STATE.squareFromPreset = -1;
+      }
     }
     syncPlotUI(); refresh();
   });

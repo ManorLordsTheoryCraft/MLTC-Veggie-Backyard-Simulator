@@ -1,7 +1,7 @@
 {
-  "id": "E-d32b92d7",
+  "id": "E-491ff5fe",
   "idRecipe": "fnv1a32 over UTF-8 of the compact JSON of {constants, engineVersion} with keys sorted (numeric keys in numeric order)",
-  "engineVersion": "v14.1.0",
+  "engineVersion": "v16.0.0",
   "constants": {
     "adv2aCols": 0.75,
     "advB": 100,
@@ -18,7 +18,6 @@
     "gutV": 3,
     "homeIdleTicks": 2,
     "homeRestSeconds": 10,
-    "maxPlantSpots": 8000,
     "maxPlotLengthCm": 34500,
     "maxPlotSideCm": 20000,
     "plantCap": {

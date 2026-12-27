@@ -48,7 +48,7 @@
     {
       "variable": "Veg Yield Formula and Return loot to Shed",
       "impact": "Negative",
-      "game": "Not every harvested plant yields a vegetable. At backyard creation the yield formula Y = round(number of plants * YieldMod * BaseYieldPer100Plants / 100) determines how many plant spots are Golden (my terminology); symmetric index-1 dithering picks which spots. Harvesting a Golden Plant makes a basket appear and immediately assigns an overriding maximum-priority task to return to the shed and drop it off before any new task can be assigned. A worker doing a string of Harvests can therefore be interrupted by these return trips. Higher efficiency raises the vegetables gained per harvested plant, but it also creates more Golden spots, so return trips to the shed become more frequent; the extra walking mutes the actual output gain. This applies generally to any increase in YieldMod, not only to Smallholders. The return-loot mechanic was reintroduced in 0.8.078 and significantly impacts production.",
+      "game": "Not every harvested plant yields a vegetable. At backyard creation the yield formula Y = round(number of plants * YieldMod * BaseYieldPer100Plants / 100) determines how many plant spots are Golden (my terminology); one-sided index-1 dithering picks which spots. Harvesting a Golden Plant makes a basket appear and immediately assigns an overriding maximum-priority task to return to the shed and drop it off before any new task can be assigned. A worker doing a string of Harvests can therefore be interrupted by these return trips. Higher efficiency raises the vegetables gained per harvested plant, but it also creates more Golden spots, so return trips to the shed become more frequent; the extra walking mutes the actual output gain. This applies generally to any increase in YieldMod, not only to Smallholders. The return-loot mechanic was reintroduced in 0.8.078 and significantly impacts production.",
       "simulated": "Exactly. See Golden Plants for the fixed Golden status and dithering; the forced return trip and shed queue are simulated. Higher YieldMod is not a pure output multiplier because the additional Golden loot also increases return-to-shed walking."
     },
     {
@@ -60,8 +60,8 @@
     {
       "variable": "Golden Plants",
       "impact": "Probably Neutral",
-      "game": "Certain plant spots are predetermined to actually yield 1 vegetable on Harvest. I call them Golden Plants; the yield formula (see Veg Yield Formula and Return loot to Shed) determines how many there are, while symmetric index-1 dithering spreads them roughly uniformly in space in the backyard. Harvesting a Golden Plant makes a basket appear and immediately assigns an overriding maximum-priority return-to-shed task for the worker to drop it off and make 1 vegetable appear in the pantry.",
-      "simulated": "Exactly."
+      "game": "Certain plant spots are predetermined to actually yield 1 vegetable on Harvest. I call them Golden Plants; the yield formula (see Veg Yield Formula and Return loot to Shed) determines how many there are, while one-sided index-1 dithering spreads them roughly uniformly in space in the backyard (marks j use spot index floor((j+0.5)*N/marks), j=0..marks-1, where marks=min(N, round(N*YieldMod*BaseYieldPer100Plants/100))). Harvesting a Golden Plant makes a basket appear and immediately assigns an overriding maximum-priority return-to-shed task for the worker to drop it off and make 1 vegetable appear in the pantry.",
+      "simulated": "Exactly. Uses one-sided index-1 dithering, the forced return trip and shed queue."
     },
     {
       "variable": "Burgage chores",

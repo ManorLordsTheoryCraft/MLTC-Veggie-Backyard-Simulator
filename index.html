@@ -22,7 +22,7 @@
   .toolbar button { font-size: 13px; padding: 5px 12px; border: 1px solid #ccc; border-radius: 6px; background: #fff; cursor: pointer; }
   .toolbar button:hover { background: #eee; }
   .toolbar input[type=range] { width: 150px; }
-  .toolbar input[type=number] { width: 76px; font-size: 13px; padding: 4px 6px; }
+  .toolbar input[type=number], .toolbar input[type=text] { width: 76px; font-size: 13px; padding: 4px 6px; }
   .toolbar input.dm { border-color: #b07d2b; background: #fffaf0; }
   .badge { font-size: 10px; background: #7a4a00; color: #fff; border-radius: 3px; padding: 1px 5px; vertical-align: middle; letter-spacing: .3px; }
   .badge.derived { background: #4a4a4a; }
@@ -32,6 +32,7 @@
 /* Disabled chore controls stay editable; only their labels/fields are greyed. */
 .chore-off { color: #999 !important; opacity: 0.55; }
 input.chore-off { color: #000 !important; opacity: 1; background: #f2f2f2; border-color: #bbb; }
+input.water-bad { border-color: #b00020; background: #fff5f5; }
   #zoomLabel { min-width: 96px; color: #555; }
   /* no scrolling and no manual resize at all: the time slider is the only way to
      pan, and heights are sized from JS so nothing needs to scroll vertically */
@@ -110,7 +111,7 @@ input.chore-off { color: #000 !important; opacity: 1; background: #f2f2f2; borde
 </head>
 <body>
 <h1 id="mainTitle">ManorLordsTheoryCraft Veggie Backyard Simulator</h1>
-<div id="mainByline">by <a href="https://manorlordstheorycraft.github.io/MLTC-Home-Page/" target="_blank" rel="noopener">ManorLordsTheoryCraft</a> 28 Dec 2026</div>
+<div id="mainByline">by <a href="https://manorlordstheorycraft.github.io/MLTC-Home-Page/" target="_blank" rel="noopener">ManorLordsTheoryCraft</a> 31 Dec 2026</div>
 
 <details class="consider">
   <summary>Simulation considerations</summary>
@@ -143,6 +144,9 @@ input.chore-off { color: #000 !important; opacity: 1; background: #f2f2f2; borde
       <label for="harv" style="margin-left:14px">Harvest (s)</label>
       <input class="dm" id="harv" type="number" value="2.289" min="0.001" step="0.001" style="width:76px">
 
+      <label for="workTransitionDelay" class="tip" style="margin-left:14px" title="How long a worker waits after finishing a work animation before the next work animation can start. Usually only affects Sow after Plow and Plow after Harvest at the same spot; walking or waiting absorbs the transition.">Work Transition Delay (s)</label>
+      <input class="dm" id="workTransitionDelay" type="number" value="0.200" min="0" step="0.001" style="width:76px">
+
       <label for="pauseDrop" class="tip" style="margin-left:14px" title="How long a worker will pause at the shed after arriving, before triggering the drop loot animation.">Pause to Drop Loot (s)</label>
       <input class="dm" id="pauseDrop" type="number" value="1.1" min="0" step="0.001" style="width:76px">
 
@@ -157,7 +161,7 @@ input.chore-off { color: #000 !important; opacity: 1; background: #f2f2f2; borde
       <label for="cmIdx" class="tip" style="margin-left:14px" title="plant spots are generated on a square lattice 100cm apart.">Plant Separation (cm)</label>
       <input class="dm" id="cmIdx" type="number" value="100" min="1" step="1" style="width:76px">
 
-      <span class="hint">walking is Euclidean between cell centres and is always charged when the worker moves</span>
+      <span class="hint">Plant spots coordinates are on a square lattice with this grid separation distance.</span>
     </div>
     <div class="toolbar">
       <label for="baseDailyGrowthRateBeetroots" class="tip" title="Daily growth added per day tick after sowing completion. Beetroots.">BaseDailyGrowthRate:Beetroots</label>
@@ -262,18 +266,18 @@ input.chore-off { color: #000 !important; opacity: 1; background: #f2f2f2; borde
     <input id="capT" type="number" min="1" max="20000" step="1" value="7" style="width:76px">
   </div>
   <div class="toolbar">
-    <label for="refuelFirstDay" title="Day of the starting month on which the first fueling is requested. The starting month is March, so day 15 is 15 March. Later refuelings land every 'Time to Refuel' days, skipping any month too short for the day-of-month. Set to 0 to disable refueling tasks.">Refuel First Day</label>
+    <label for="refuelFirstDay" title="Day month on which the first fueling is requested. Actual delivery day-of-month sets the next refueling day in the following month (clamped to the month length). Set to 0 to disable refueling tasks.">Refuel First Day</label>
     <input id="refuelFirstDay" type="number" value="0" min="0" max="31" step="1" style="width:60px"
-      title="Day of the starting month on which the first fueling is requested. The starting month is March, so day 15 is 15 March. Later refuelings land every 'Time to Refuel' days, skipping any month too short for the day-of-month. Set to 0 to disable refueling tasks.">
-    <label for="refuelDays" style="margin-left:14px" title="Round trip time for a worker to be sent out to collect fuel for the burgage plot. Fueling, the next refueling will be requested again on the same day of the next month. Round trip time of 3 days is about right for a storehouse one corpse pit away from the house.">Time to Refuel (days)</label>
-    <input id="refuelDays" type="number" value="5" min="0" step="0.5" style="width:76px"
-      title="Round trip time for a worker to be sent out to collect fuel for the burgage plot. Fueling, the next refueling will be requested again on the same day of the next month. Round trip time of 3 days is about right for a storehouse one corpse pit away from the house.">
-    <label for="rewaterFirstDay" style="margin-left:14px" title="Day of the starting month on which the first re-watering is requested. Mechanically identical to fueling - a worker walks to the house and waits - but with its own independent schedule. Set to 0 to disable re-watering tasks.">Re-Water First Day</label>
-    <input id="rewaterFirstDay" type="number" value="3" min="0" max="31" step="1" style="width:60px"
-      title="Day of the starting month on which the first re-watering is requested. Mechanically identical to fueling - a worker walks to the house and waits - but with its own independent schedule. Set to 0 to disable re-watering tasks.">
-    <label for="rewaterDays" style="margin-left:14px" title="Round trip time for a worker to be sent out to re-water the burgage plot. Same mechanic as fueling, separate timer.">Time to Re-water (days)</label>
-    <input id="rewaterDays" type="number" value="5" min="0" step="0.5" style="width:76px"
-      title="Round trip time for a worker to be sent out to re-water the burgage plot. Same mechanic as fueling, separate timer.">
+      title="Day month on which the first fueling is requested. Actual delivery day-of-month sets the next refueling day in the following month (clamped to the month length). Set to 0 to disable refueling tasks.">
+    <label for="refuelDays" style="margin-left:14px" title="Round-trip duration for a worker sent to collect fuel for the burgage plot. This depends on how far the nearest Storehouse is. 1.7 days is about right for a distance a few Corpse pits away.">Fuel trip duration (days)</label>
+    <input id="refuelDays" type="number" value="1" min="0" step="0.5" style="width:76px"
+      title="Round-trip duration for a worker sent to collect fuel for the burgage plot. This depends on how far the nearest Storehouse is. 1.7 days is about right for a distance a few Corpse pits away.">
+    <label for="rewaterDays" style="margin-left:14px" title="Round-trip duration for a worker sent to collect water for the burgage plot. This depends on how far the nearest Water Well is. 1.7 days is about right for a distance a few Corpse pits away.">Water trip duration (days)</label>
+    <input id="rewaterDays" type="number" value="1" min="0" step="0.5" style="width:76px"
+      title="Round-trip duration for a worker sent to collect water for the burgage plot. This depends on how far the nearest Water Well is. 1.7 days is about right for a distance a few Corpse pits away.">
+    <label for="waterDays" style="margin-left:14px">Water Consumption Days</label>
+    <input id="waterDays" type="text" value="1" inputmode="numeric" autocomplete="off" spellcheck="false" style="width:54px">
+    <span id="waterDayHint" class="hint">1st of each month</span>
   </div>
 </div>
 
@@ -390,7 +394,14 @@ input.chore-off { color: #000 !important; opacity: 1; background: #f2f2f2; borde
 // ---------------------------------------------------------------- state
 var CFG = { tick:40, plow:5.905, sow:2.567, harv:2.289, crop:70,
             winterMult:0.2, walkSpd:195, cmIdx:100, simDays:365,
-            pauseDrop:1.1, dropLoot:2.567 };
+            pauseDrop:1.1, dropLoot:2.567, workTransitionDelay:0.2,
+            refuel:1, rewater:1, refuelFirstDay:0, waterDays:[1,8,17,22] };
+// Live-game sowing is an area sweep: FUN_144dc5270 case 8 sets growth=0.01f on every
+// ploughed-unsown plant (progress==1.0, growth==0.0) within 222 cm of the worker
+// (distance^2 < 222^2, strict <). The hit notify lands 1.818 s into the 2.567 s
+// putdown-bucket clip. These are engine constants.
+var SOW_AOE_R2 = 49284;      // 222 cm squared
+var SOW_HIT_SEC = 1.818;     // putdown-bucket hit inside CFG.sow=2.567
 // Calendar: each year is 365 days. Days 275-365 (01 Dec-28 Feb, 0-based day
 // index 275..364) are WINTER: no new fieldwork is started, but a task that started
 // before winter runs to completion into it, and growth keeps running, so crops sown
@@ -407,13 +418,13 @@ var HOME_IDLE_TICKS = 2, HOME_REST_SEC = 10;
 // day-of-year (simDay + CAL_OFFSET). Months are needed for the monthly house
 // chore, which is requested on the same day number of every calendar month.
 var CAL_OFFSET = 59;                                        // Jan 31 + Feb 28
-// Re-Water is a second house chore with the same mechanic as Fueling (walk to the
-// house, wait, return) but its OWN independent schedule. Both first-days are
-// user-settable; in 0.8.126 Refuel First Day defaults to 0 (disabled) while Re-Water
-// defaults to day 3 of the starting month (03 March). Both lists skip months too short
-// for the day-of-month, mirroring how the game treats refuel_day as a strict day-of-month number.
+// Burgage chores: refuel requests are scheduled from the actual delivery completion
+// day-of-month (next calendar month, clamped to its length); water is consumed on fixed
+// monthly plot days by family count (1F:1, 2F:1,8, 3F:1,8,17, 4F:1,8,17,22) and refilled
+// into a shared stock of 1 by any worker. Refuel First Day is the first March due date;
+// 0 disables refueling.
 var REFUEL_FIRST_DAY = 0;                                   // 0 disables refueling by default
-var REWATER_FIRST_DAY = 3;                                  // day 3 of the starting month
+var WATER_DAYS_BY_FAMILY = [1, 8, 17, 22];
 var MONTH_DAYS = [31,28,31,30,31,30,31,31,30,31,30,31];    // Jan .. Dec
 var MONTH_NAMES = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 // Days needed for the run to end on 31 Dec: the first one is 01 Mar -> 31 Dec,
@@ -656,6 +667,7 @@ function coordLabel(i){
 // decides the increment: active 0..274 (01 Mar-30 Nov) uses the normal rate; winter
 // 275..364 (01 Dec-28 Feb) uses the winter rate.
 function tickOf(sec){ return Math.floor(sec / CFG.tick); }
+function dayIndexAt(sec){ return Math.floor(sec / CFG.tick); }
 function cropGrowDaysNominal(){
   var r = Math.fround(CROP_DAILYGROWTH[CFG.crop]);
   if (!(r > 0)) return 0;
@@ -712,6 +724,87 @@ function simulate(){
   readyAt = new Float64Array(N);
   enterT = new Float64Array(N);        // when a spot entered its current state
   actions = [];
+  // Game claimable list: one shared ordered array of unreserved plant indices.
+  // Claim at dispatch = FUN_144c4e0e0 swap-remove: the LAST entry overwrites the chosen
+  // slot and count drops by one. Release when the task finishes = append to the back.
+  // state[] already holds the post-task state at dispatch; release only controls when
+  // that index returns to the unreserved array (so state is never double-claimed).
+  var claimArr = new Array(N), claimPos = new Int32Array(N);
+  var plowBits = new Uint32Array((N + 31) >> 5);
+  var releaseEvents = [];
+  var sowHitEvents = [];
+  // Physical sow state separate from scheduling state[]: sow dispatch sets state[] to
+  // GROWING immediately for candidate scheduling, while growth really starts at the
+  // sow hit (1.818 s into the clip). growthStarted flips to 1 only at that hit; a spot
+  // reserved by an in-flight sow is therefore still ploughed-unsown to another sow's
+  // AOE and can be sowed from there (the original sow then completes as a no-op).
+  var growthStarted = new Uint8Array(N);
+  for (var ci0=0; ci0<N; ci0++){ claimArr[ci0] = ci0; claimPos[ci0] = ci0; }
+  function plowBitSet(pos, on){
+    var w = pos >>> 5, b = 1 << (pos & 31);
+    if (on) plowBits[w] = (plowBits[w] | b) >>> 0;
+    else plowBits[w] = (plowBits[w] & ~b) >>> 0;
+  }
+  function claimTake(idx){
+    var p = claimPos[idx];
+    if (p < 0) return false;
+    var lastIdx = claimArr.length - 1;
+    var moved = claimArr[lastIdx];
+    if (state[idx] === PLOWED) plowBitSet(p, false);
+    if (p !== lastIdx){
+      if (state[moved] === PLOWED){
+        plowBitSet(lastIdx, false);
+        plowBitSet(p, true);
+      }
+      claimArr[p] = moved;
+      claimPos[moved] = p;
+    }
+    claimArr.pop();
+    claimPos[idx] = -1;
+    return true;
+  }
+  function claimRelease(idx){
+    var p = claimArr.length;
+    claimArr.push(idx);
+    claimPos[idx] = p;
+    if (state[idx] === PLOWED) plowBitSet(p, true);
+  }
+  function firstPlowedSpot(){
+    for (var pw=0; pw<plowBits.length; pw++){
+      var word = plowBits[pw];
+      if (word){
+        var pos = (pw << 5) + (31 - Math.clz32((word & -word) >>> 0));
+        if (pos < claimArr.length) return claimArr[pos];
+      }
+    }
+    return -1;
+  }
+  function scheduleRelease(t, idx){
+    var ev = {t:t, idx:idx, seq:releaseEvents.length};
+    var i = releaseEvents.length;
+    releaseEvents.push(ev);
+    while (i > 0 && releaseEvents[i-1].t > ev.t){
+      releaseEvents[i] = releaseEvents[i-1];
+      i--;
+    }
+    releaseEvents[i] = ev;
+  }
+  function releaseUpTo(S){
+    while (releaseEvents.length && releaseEvents[0].t <= S + 1e-9){
+      var ev = releaseEvents.shift();
+      claimRelease(ev.idx);
+    }
+  }
+  function scheduleSowHit(t, ev){
+    ev.t = t;
+    var i = sowHitEvents.length;
+    sowHitEvents.push(ev);
+    while (i > 0 && sowHitEvents[i-1].t > ev.t){
+      sowHitEvents[i] = sowHitEvents[i-1];
+      i--;
+    }
+    sowHitEvents[i] = ev;
+  }
   var firstSowTick = new Int32Array(N).fill(-1);
   var firstReadyTick = new Int32Array(N).fill(-1);
   var workers = [];
@@ -721,7 +814,7 @@ function simulate(){
   // Workers start on day 1 at HOUSE_PT instead of on spot 1.
   var workerHome = houseId();
   for (var w=0; w<NW; w++)
-    workers.push({pos:workerHome, freeAt:0,
+    workers.push({pos:workerHome, freeAt:0, lastWorkEnd:null,
                   x: nodeX(workerHome), y: nodeY(workerHome)});
   // The shed handles one drop-off at a time. Arrivals are queued by the moment the
   // worker actually reaches the shed; nothing is reserved while he is still walking.
@@ -762,34 +855,98 @@ function simulate(){
     W.freeAt = end;
     if (end > t) t = end;
   }
-// HOUSE CHORE 1 of 2: refueling the burgage plot. The first request is on day 15 of
-  // the starting month (sim day index 14 = 15 Mar, because sim day 0 is 01 Mar), and
-  // the first day is user-settable via "Refuel First Day".
-  // Fuel then takes Time to Refuel days to come, and the ARRIVAL is what dates
-  // the next request: the same day-of-month, in the next month that has that
-  // day at all. The game treats refuel_day as a strict day-of-month number and
-  // simply skips months that are too short, so a 31st waits for the next 31-day
-  // month and a 29th/30th/31st in January goes straight to March.
+// HOUSE CHORES: refuel and re-water share the walk-to-house + dwell shape, but have
+  // separate plot state and event schedules. Refuel: first due date is Refuel First Day in
+  // March (0 disables); a pending request is created at the start of that day and the
+  // delivery completion day-of-month sets the next refueling day in the following month
+  // (clamped to that month's length). Re-water: fixed monthly consumption days by family
+  // count; waterQty starts at 1, each listed day consumes one if stock > 0 (otherwise the
+  // day is skipped, no debt), and a task is eligible only while stock is 0 with no water
+  // task in flight; delivery completion restores stock to 1. No family ownership.
   var choreFirstDay = function(v, dflt){ return (v === undefined || v === null) ? dflt : v; };
   var refuelFirst = choreFirstDay(CFG.refuelFirstDay, REFUEL_FIRST_DAY);
-  var refuelAt = [];
-  if (refuelFirst > 0){
-    for (var reqDay = refuelFirst-1; reqDay < CFG.simDays;
-         reqDay = addMonthsSkipShort(Math.floor(reqDay + CFG.refuel)))
-      refuelAt.push(reqDay * CFG.tick);
+  var waterDaySrc = (CFG.waterDays && CFG.waterDays.length >= 4) ? CFG.waterDays : WATER_DAYS_BY_FAMILY;
+  var waterDays = [];
+  for (var wdN = 0; wdN < families && wdN < 4; wdN++){
+    var wdV = Math.round(Number(waterDaySrc[wdN]));
+    if (!isFinite(wdV)) wdV = WATER_DAYS_BY_FAMILY[wdN];
+    waterDays.push(Math.max(1, Math.min(28, wdV)));
   }
-  var rfi = 0;                       // next un-consumed refuel request
-  // HOUSE CHORE 2 of 2: re-watering. Identical mechanic to fueling - a worker walks
-  // to the house, waits, and is out of the yard for the duration - but scheduled
-  // entirely separately, so the two can coincide or interleave freely.
-  var rewaterFirst = choreFirstDay(CFG.rewaterFirstDay, REWATER_FIRST_DAY);
-  var waterAt = [];
-  if (rewaterFirst > 0){
-    for (var wDay = rewaterFirst-1; wDay < CFG.simDays;
-         wDay = addMonthsSkipShort(Math.floor(wDay + CFG.rewater)))
-      waterAt.push(wDay * CFG.tick);
+  var refuelDay = refuelFirst | 0;
+  var refuelPending = false, refuelInFlight = false, refuelPendingAt = Infinity;
+  var waterQty = 1, waterEmptyAt = Infinity, waterTaskInFlight = false;
+  var plotEvents = [], plotEventSeq = 0;
+  function plotEventOrder(type){
+    // Delivery completions resolve before same-time consumption/due events so a delivery
+    // arriving exactly at a water-day start can be consumed by that day.
+    return (type === 'refuelDone' || type === 'waterDone') ? 0 : 1;
   }
-  var wfi = 0;                       // next un-consumed re-water request
+  function schedulePlotEvent(ev){
+    ev.ord = plotEventOrder(ev.type);
+    ev.seq = plotEventSeq++;
+    var i = plotEvents.length;
+    plotEvents.push(ev);
+    while (i > 0){
+      var pv = plotEvents[i-1];
+      if (pv.t < ev.t - 1e-9) break;
+      if (Math.abs(pv.t - ev.t) <= 1e-9 &&
+          (pv.ord < ev.ord || (pv.ord === ev.ord && pv.seq <= ev.seq))) break;
+      plotEvents[i] = pv;
+      i--;
+    }
+    plotEvents[i] = ev;
+  }
+  // Fixed monthly plot water-consumption events. Iterating days in order and waterDays in
+  // list order preserves list order when a table ever puts two entries on the same day.
+  if (waterDays.length){
+    for (var wdDay = 0; wdDay < CFG.simDays; wdDay++){
+      var wdCal = calDate(wdDay);
+      for (var wdi = 0; wdi < waterDays.length; wdi++){
+        if (waterDays[wdi] === wdCal.d)
+          schedulePlotEvent({t: wdDay * CFG.tick, type:'waterDay'});
+      }
+    }
+  }
+  // Initial refuel request: Refuel First Day in March (sim day 0 = 01 Mar).
+  if (refuelFirst > 0 && refuelFirst <= 31){
+    var firstRefuelSimDay = refuelFirst - 1;
+    if (firstRefuelSimDay < CFG.simDays)
+      schedulePlotEvent({t: firstRefuelSimDay * CFG.tick, type:'refuelDue'});
+  }
+  function applyPlotEvent(ev){
+    if (ev.type === 'waterDay'){
+      if (waterQty > 0){
+        waterQty--;
+        if (waterQty === 0) waterEmptyAt = ev.t;
+      }
+      return;
+    }
+    if (ev.type === 'refuelDue'){
+      // A due day arriving while the previous refuel is still pending/in flight must not
+      // create another task or overwrite refuelDay.
+      if (refuelPending || refuelInFlight) return;
+      refuelPending = true;
+      refuelPendingAt = ev.t;
+      return;
+    }
+    if (ev.type === 'refuelDone'){
+      refuelInFlight = false;
+      var cd = calDate(dayIndexAt(ev.t));
+      refuelDay = cd.d;
+      var nextM = cd.m + 1, nextY = cd.y + Math.floor(nextM / 12);
+      nextM = nextM % 12;
+      var dueDom = Math.min(refuelDay, MONTH_DAYS[nextM]);
+      var dueSimDay = simDayOf(nextY, nextM, dueDom);
+      if (dueSimDay >= 0 && dueSimDay < CFG.simDays)
+        schedulePlotEvent({t: dueSimDay * CFG.tick, type:'refuelDue'});
+      return;
+    }
+    if (ev.type === 'waterDone'){
+      waterQty = Math.min(1, waterQty + 1);
+      waterTaskInFlight = false;
+      return;
+    }
+  }
   grownSec = growSecondsAvg();
 
   // ================= FAST CANDIDATE INDEX (v7) =================================
@@ -933,6 +1090,108 @@ function simulate(){
     return {spot:bestI, type:(cls===1?'harvest':cls===2?'sow':'plow'),
             start:st, pri:cls, dist:Math.sqrt(bestD2)};
   }
+  // Exact game target selection at the chosen dispatch start S, after all releases
+  // up to S have been applied to the claimable array. Sow (veg) = first ploughed
+  // unreserved entry in claim-list order (no distance); harvest/plough = nearest
+  // eligible unreserved entry, exact-distance tie = lower claim-list position.
+  function exactTargetAt(type, wi, S){
+    if (type === 'sow') return firstPlowedSpot();
+    var want = (type === 'harvest') ? GROWING : EMPTY;
+    var wk = workers[wi];
+    var best = -1, bestD2 = Infinity, bestPos = 0x7fffffff;
+    function consider(ii, d2){
+      var cp = claimPos[ii];
+      if (cp < 0 || state[ii] !== want) return;
+      if (type === 'harvest'){ if (!(readyAt[ii] <= S + 1e-9)) return; }
+      else { if (!(enterT[ii] <= S + 1e-9)) return; }
+      if (d2 < bestD2 - 1e-9 || (Math.abs(d2 - bestD2) <= 1e-9 && cp < bestPos)){
+        bestD2 = d2; best = ii; bestPos = cp;
+      }
+    }
+    if (FAST_CAND && cellOfA){
+      var wcx = Math.floor(wk.x / ADV_B), wcy = Math.floor(wk.y / ADV_B);
+      function scan(cx, cy){
+        if (cx < acx0 || cx >= acx0 + AW || cy < acy0 || cy >= acy0 + AH) return;
+        var lst = cellOfA[(cy - acy0) * AW + (cx - acx0)];
+        if (!lst) return;
+        for (var q=0; q<lst.length; q++){
+          var ii = lst[q], dx = NODE_X[ii] - wk.x, dy = NODE_Y[ii] - wk.y;
+          consider(ii, dx*dx + dy*dy);
+        }
+      }
+      for (var ring=0; ring<4096; ring++){
+        if (ring > 0){
+          var lower = (ring - 1) * ADV_B;
+          if (lower * lower > bestD2) break;
+        }
+        if (ring === 0){ scan(wcx, wcy); continue; }
+        var x0 = wcx-ring, x1 = wcx+ring, y0 = wcy-ring, y1 = wcy+ring;
+        for (var gx=x0; gx<=x1; gx++){ scan(gx, y0); scan(gx, y1); }
+        for (var gy=y0+1; gy<y1; gy++){ scan(x0, gy); scan(x1, gy); }
+      }
+    } else {
+      for (var ii=0; ii<N; ii++){
+        var dx2 = NODE_X[ii] - wk.x, dy2 = NODE_Y[ii] - wk.y;
+        consider(ii, dx2*dx2 + dy2*dy2);
+      }
+    }
+    return best;
+  }
+  // Apply one sow hit: the game marks every ploughed-unsown plant within 222 cm of
+  // the target spot's coordinates (distance^2 < 49284, strict <; the target itself is
+  // at distance 0). The target and all AOE neighbours receive the same growth start
+  // (readyAt/fin) as the target. A spot already growing is skipped, including one
+  // whose own sow task was dispatched earlier but has not hit yet; that task still
+  // runs and completes as a no-op for this plant. AOE hits do not reserve spots or
+  // add worker time; unreserved claimable spots stay in claimArr and their ploughed
+  // eligibility bit is cleared.
+  function applySowHit(ev){
+    releaseUpTo(ev.t);
+    var c = ev.spot, cx = NODE_X[c], cy = NODE_Y[c];
+    // Static ADV_B buckets: every spot within the radius lies in this Chebyshev
+    // cell ring; the exact strict distance test still runs on each candidate.
+    var rad = Math.sqrt(SOW_AOE_R2);
+    var cells = (isFinite(rad) && ADV_B > 0) ? Math.ceil(rad / ADV_B) : 0;
+    var ccx = cellXA[c], ccy = cellYA[c];
+    var x0 = Math.max(acx0, ccx - cells), x1 = Math.min(acx1, ccx + cells);
+    var y0 = Math.max(acy0, ccy - cells), y1 = Math.min(acy1, ccy + cells);
+    var newly = null;
+    for (var gy = y0; gy <= y1; gy++){
+      for (var gx = x0; gx <= x1; gx++){
+        var lst = cellOfA[(gy - acy0) * AW + (gx - acx0)];
+        if (!lst) continue;
+        for (var k = 0; k < lst.length; k++){
+          var j = lst[k];
+          if (growthStarted[j]) continue;
+          if (state[j] !== PLOWED && state[j] !== GROWING) continue;
+          if (j !== c){
+            var ddx = NODE_X[j] - cx, ddy = NODE_Y[j] - cy;
+            if (!(ddx*ddx + ddy*ddy < SOW_AOE_R2)) continue;
+          }
+          var oldState = state[j], oldReady = readyAt[j];
+          if (claimPos[j] >= 0) plowBitSet(claimPos[j], false);
+          state[j] = GROWING;
+          readyAt[j] = ev.rdy;
+          enterT[j] = ev.fin;
+          growthStarted[j] = 1;
+          if (firstSowTick[j] < 0) firstSowTick[j] = tickOf(ev.fin) + 1;
+          if (FAST_CAND){
+            if (!(oldState === GROWING && oldReady === ev.rdy)){
+              avail[j] = ev.rdy;
+              hpush(heaps[1], ev.rdy, j);
+            }
+          }
+          if (newly === null) newly = [];
+          newly.push(j);
+        }
+      }
+    }
+    if (newly !== null){
+      newly.sort(function(a,b){ return a - b; });
+      var out = ev.action.sowed || (ev.action.sowed = []);
+      for (var q = 0; q < newly.length; q++) out.push(newly[q]);
+    }
+  }
   // ================= end fast index ============================================
 
   // State of spot i as the clock `when` sees it: a growing spot reads as ripe
@@ -1002,32 +1261,31 @@ function simulate(){
             bc = {spot:i, type:typ, start:start, pri:pri, dist:dist};
         }
       }
-      // House chores (fueling and re-watering) outrank every backyard task
-      // (pri 0 < 1) whenever they can start at the same moment, so a queued
-      // chore is never postponed behind fieldwork. Both have identical mechanics -
-      // walk to the house, wait Time-to-X days, return - so they are built by one
-      // helper and differ only in schedule. The sooner one is requested wins, so a
-      // worker never takes the later chore while the earlier one sits pending.
-      // Neither uses shedFreeAt: a chore is not a drop-off. The drop-loot trip is not
-      // a candidate at all - it is forced onto the worker that just harvested,
-      // which is why it stays on top.
+      // Full backyard priority at a task boundary (same start time): carried-goods
+      // drop-off (handled by the forced shed step), refuel, re-water, harvest, sow,
+      // manual plough, then idle/Go Home. Chores outrank farm work on a start tie.
+      // A pending refuel request remains until assigned; water is eligible only while
+      // stock is 0 and no water task is in flight. Neither uses shedFreeAt.
       var lc = bc, choreC = null;
-      var mkChore = function(list, idx, holdSecs, kind){
-        if (idx >= list.length) return null;
-        var rs = Math.max(wk.freeAt, list[idx]);
+      var mkChore = function(kind, eligible, eligibleAt, holdSecs){
+        if (!eligible) return null;
+        var rs = Math.max(wk.freeAt, eligibleAt);
         if (rs > cap) return null;
         var dest = workerHome;                   // house node
         var cmC = distCm(wk.pos, dest);
-        // Not offered at all when the round trip cannot finish inside the run,
-        // so no worker is burnt on work that would be thrown away.
+        // Not offered when the round trip cannot finish inside the run.
         if (rs + cmC / CFG.walkSpd + holdSecs*CFG.tick > cap) return null;
-        return {spot:-1, type:kind, start:rs, pri:0,
+        return {spot:-1, type:kind, start:rs,
+                pri:(kind === 'chore' ? -2 : -1),
                 dist:nodeDistCm(wk.pos, dest),
-                cm:cmC, dest:dest, hold:holdSecs, list:list, idx:idx};
+                cm:cmC, dest:dest, hold:holdSecs};
       };
-      choreC = mkChore(refuelAt, rfi, CFG.refuel, 'chore');
-      var waterC = mkChore(waterAt, wfi, CFG.rewater, 'water');
-      if (waterC && (!choreC || waterC.start < choreC.start - 1e-9)) choreC = waterC;
+      var refuelC = mkChore('chore', refuelFirst > 0 && refuelPending && !refuelInFlight,
+                            refuelPendingAt, CFG.refuel);
+      var waterC = mkChore('water', waterQty === 0 && !waterTaskInFlight,
+                           waterEmptyAt, CFG.rewater);
+      if (refuelC) choreC = refuelC;
+      if (waterC && (!choreC || better(waterC, choreC))) choreC = waterC;
       if (choreC && (!lc || better(choreC, lc))) lc = choreC;
       // Go Home / Resting at Home: after >2 idle day ticks with no task the worker
       // gets a Go Home task to walk to the house; the walk is uncancellable and the
@@ -1043,12 +1301,20 @@ function simulate(){
       }
       if (lc && better(lc, best)){ best = lc; best.w = wi; }
     }
-    // Serve any shed arrival that is already earlier than the next task start. Every
-    // unprocessed task starts at or after best.start, so its shed arrival (if any) is
-    // necessarily later; the queued arrival is safe to serve now. With no task at all,
-    // the queue is the only source of progress.
-    if (shedQueue.length && (!best || shedQueue[0].at <= best.start + 1e-9)){
-      shedResolve();
+    // Timeline events: plot chore events (water days / deliveries / refuel due),
+    // pending sow hits and shed arrivals. Apply whichever comes first if it is no
+    // later than the next task start (or if there is no candidate task), then
+    // re-evaluate candidates. This also applies t=0 events before the first dispatch.
+    var nextPlotT = plotEvents.length ? plotEvents[0].t : Infinity;
+    var nextHitT = sowHitEvents.length ? sowHitEvents[0].t : Infinity;
+    var nextShedT = shedQueue.length ? shedQueue[0].at : Infinity;
+    var nextEvT = Math.min(nextPlotT, nextHitT, nextShedT);
+    if (nextEvT !== Infinity && nextEvT <= cap + 1e-9 &&
+        (!best || nextEvT <= best.start + 1e-9)){
+      if (nextPlotT <= nextHitT + 1e-9 && nextPlotT <= nextShedT + 1e-9)
+        applyPlotEvent(plotEvents.shift());
+      else if (nextHitT <= nextShedT + 1e-9) applySowHit(sowHitEvents.shift());
+      else shedResolve();
       continue;
     }
     if (!best){
@@ -1064,11 +1330,8 @@ function simulate(){
       } else {
         for (var qi=0; qi<N; qi++) if (state[qi]===GROWING && readyAt[qi] < nt) nt = readyAt[qi];
       }
-      // A pending chore request is an event of its own: skipping it here would
-      // push the chore out to the next ripening, which is not what a request on
-      // a fixed day of the month does. Both schedules can advance the clock.
-      if (rfi < refuelAt.length && refuelAt[rfi] > t && refuelAt[rfi] < nt) nt = refuelAt[rfi];
-      if (wfi < waterAt.length && waterAt[wfi] > t && waterAt[wfi] < nt) nt = waterAt[wfi];
+      // Plot chore events can advance the clock when nothing else is available.
+      if (plotEvents.length && plotEvents[0].t > t && plotEvents[0].t < nt) nt = plotEvents[0].t;
       if (nt === Infinity || nt > cap) break;
       if (nt <= t) break;        // no forward progress is possible; stop
       t = nt;
@@ -1094,9 +1357,9 @@ function simulate(){
       // same shape as every other task. It used to be ONE action spanning both,
       // which painted the journey in the idle colour and made the worker look
       // like they teleported to the shed and sat there for the whole trip.
-      // The dwell is NOT clipped by winter: this is a house chore, not fieldwork,
-      // and the request lands on a fixed day each month. Re-watering is identical
-      // except for its own hold duration, which rides on best.hold.
+      // The dwell is NOT clipped by winter: this is a house chore, not fieldwork.
+      // Refuel requests follow actual delivery completion days; water follows fixed
+      // plot water-consumption days. Both trip durations ride on best.hold.
       var chWalkEnd = best.start + best.cm / CFG.walkSpd;
       var chEnd = chWalkEnd + best.hold*CFG.tick;
       if (chWalkEnd > best.start + 1e-9)
@@ -1104,27 +1367,53 @@ function simulate(){
                       from:W.pos, to:best.dest});
       actions.push({w:best.w, type:best.type, start:chWalkEnd, end:chEnd, spot:0});
       setWorkerPos(W, best.dest); W.freeAt = chEnd;
-      if (best.type === 'water') wfi++; else rfi++;
+      if (best.type === 'water'){
+        waterTaskInFlight = true;       // one-task reservation; stock unchanged until chEnd
+        schedulePlotEvent({t:chEnd, type:'waterDone'});
+      } else {
+        refuelPending = false;
+        refuelInFlight = true;
+        schedulePlotEvent({t:chEnd, type:'refuelDone'});
+      }
       if (chEnd > t) t = chEnd;
       continue;
     }
+    // Apply all task completions that release claimable indices up to this start,
+    // then pick the exact game target from the current claimable array.
+    releaseUpTo(best.start);
+    var exSpot = exactTargetAt(best.type, best.w, best.start);
+    if (exSpot < 0){ W.freeAt = Infinity; continue; }
+    best.spot = exSpot;
     var cm = distCm(W.pos, best.spot);
     var walkEnd = best.start + cm / CFG.walkSpd;
     if (walkEnd > cap){ W.freeAt = Infinity; continue; }
-    var dur = (best.type==='harvest') ? CFG.harv : (best.type==='sow' ? CFG.sow : CFG.plow);
+    var clipDur = (best.type==='harvest') ? CFG.harv : (best.type==='sow' ? CFG.sow : CFG.plow);
+    // Work-action transition (plough/sow/harvest): the delay starts when the
+    // previous work action ends and runs concurrently with any walking/waiting.
+    // Only the part still unelapsed when this work animation starts is added.
+    var gap = (W.lastWorkEnd === null || W.lastWorkEnd === undefined)
+      ? Infinity : (walkEnd - W.lastWorkEnd);
+    var extra = Math.max(0, CFG.workTransitionDelay - gap);
+    var dur = clipDur + extra;
     var fin = walkEnd + dur;
     if (fin > cap){ W.freeAt = Infinity; continue; }
+    // Reserve the chosen plant index at dispatch; the game appends it back to the
+    // unreserved list only when this task's work animation completes (fin).
+    claimTake(best.spot);
+    scheduleRelease(fin, best.spot);
     // Logged only once the work is known to fit inside the run: pushing the walk
     // first left an orphan walk segment for work that was then skipped.
     if (cm > 1e-9)
       actions.push({w:best.w, type:'walk', start:best.start, end:walkEnd, spot:best.spot+1, cm:cm,
                     from:W.pos, to:best.spot});
     var rdy = (best.type==='sow') ? ripeTickOf(tickOf(fin)) * CFG.tick : null;
-    actions.push({w:best.w, type:best.type, start:walkEnd, end:fin, spot:best.spot+1, ready:rdy});
+    var workAct = {w:best.w, type:best.type, start:walkEnd, end:fin, spot:best.spot+1, ready:rdy};
+    if (best.type==='sow') workAct.sowed = [];
+    actions.push(workAct);
     setWorkerPos(W, best.spot);
     var shedDoneAt = fin;
     if (best.type==='harvest'){
-      state[best.spot]=EMPTY; enterT[best.spot]=fin;
+      state[best.spot]=EMPTY; enterT[best.spot]=fin; growthStarted[best.spot]=0;
       // Golden harvest: the loot goes to the shed (index -1, five cells west of
       // spot 1) before this worker may take new work. Spot 1 itself is never
       // touched - only this worker's clock advances. The shed walk is an
@@ -1146,10 +1435,20 @@ function simulate(){
       }
     }
     else if (best.type==='sow'){
+      // Scheduling state is set at dispatch as before (so the reserved spot reads as
+      // growing to the candidate index), but physical growth only starts on the sow
+      // hit event below; growthStarted[] remains 0 until then.
       state[best.spot]=GROWING; readyAt[best.spot]=rdy; enterT[best.spot]=fin;
-      if (firstSowTick[best.spot] < 0) firstSowTick[best.spot] = tickOf(fin) + 1;
+      growthStarted[best.spot]=0;
+      var sowHitT = walkEnd + extra + SOW_HIT_SEC;
+      if (sowHitT > fin) sowHitT = fin;
+      workAct.hit = sowHitT;
+      scheduleSowHit(sowHitT, {spot:best.spot, rdy:rdy, fin:fin, action:workAct});
     }
-    else { state[best.spot]=PLOWED; enterT[best.spot]=fin; }
+    else {
+      state[best.spot]=PLOWED; enterT[best.spot]=fin; growthStarted[best.spot]=0;
+    }
+    W.lastWorkEnd = fin;
     if (FAST_CAND){
       avail[best.spot] = (state[best.spot]===GROWING) ? readyAt[best.spot] : enterT[best.spot];
       hpush(heaps[priOf(best.spot)], avail[best.spot], best.spot);
@@ -1228,19 +1527,38 @@ function simulate(){
     else if (a.type==='idle' || a.type==='rest' || (a.type==='walk' && a.home)){counters.idle++;counters.idleH+=h;}
   });
 
-  // per-spot lifecycle segments
+  // per-spot lifecycle segments. A sow action records every plant whose growth its
+  // hit actually started (a.sowed: its own target plus AOE neighbours), so an
+  // AOE-sown spot gets its own sow/grow segment even though the worker action belongs
+  // to the center spot. Plow/sow segments are sorted by start before harvests are
+  // attached, because an AOE hit can sow a neighbour whose earlier plow action was
+  // dispatched after the center's long walk began.
   perSpot = [];
   for (var pi=0; pi<N; pi++) perSpot.push([]);
   actions.forEach(function(a){
     if (a.spot < 1) return;
     var sp = a.spot-1;
     if (a.type==='plow') perSpot[sp].push({kind:'plow', start:a.start, end:a.end});
-    else if (a.type==='sow') perSpot[sp].push({kind:'sow', start:a.start, end:a.end, ready:a.ready, sownTick:tickOf(a.end)});
-    else if (a.type==='harvest'){
-      for (var j=perSpot[sp].length-1;j>=0;j--)
-        if (perSpot[sp][j].kind==='sow' && perSpot[sp][j].harvStart===undefined){
-          perSpot[sp][j].harvStart=a.start; perSpot[sp][j].harvEnd=a.end; break;
-        }
+    else if (a.type==='sow'){
+      var sowed = (a.sowed !== undefined) ? a.sowed : [sp];
+      for (var si=0; si<sowed.length; si++){
+        var ssp = sowed[si];
+        var segStart = (ssp === sp) ? a.start : ((a.hit !== undefined) ? a.hit : a.end);
+        perSpot[ssp].push({kind:'sow', start:segStart, end:a.end, ready:a.ready,
+                           sownTick:tickOf(a.end), aoe:(ssp !== sp)});
+      }
+    }
+  });
+  for (var ps=0; ps<N; ps++)
+    perSpot[ps].sort(function(x,y){ return x.start - y.start || x.end - y.end; });
+  actions.forEach(function(a){
+    if (a.spot < 1 || a.type !== 'harvest') return;
+    var sp = a.spot-1, segs = perSpot[sp];
+    for (var j=segs.length-1;j>=0;j--){
+      var g = segs[j];
+      if (g.kind==='sow' && g.harvStart===undefined && g.end <= a.start + 1e-9){
+        g.harvStart=a.start; g.harvEnd=a.end; break;
+      }
     }
   });
   // The stats panel is rebuilt here so any caller of simulate() gets fresh
@@ -1266,9 +1584,9 @@ function aggregate(){
   // idle. Winter-start tasks are pushed to spring; a task started before winter may
   // finish into winter, and activeSeconds clips that overhang.
   var catSec = {plow:0, sow:0, harv:0, walk:0, drop:0, clog:0, idle:0};
-  var catCnt = {plow:0, sow:0, harv:0, walk:0, drop:0, clog:0, idle:0};
+  var catCnt = {plow:0, sow:0, harv:0, walk:0, drop:0, clog:0, gold:0, idle:0};
   var perYear = [];
-  for (var y=0; y<nYears; y++) perYear.push({plow:0, sow:0, harv:0, walk:0, drop:0, clog:0, idle:0, cnt:0, clogN:0, active:0, full:true});
+  for (var y=0; y<nYears; y++) perYear.push({plow:0, sow:0, harv:0, walk:0, drop:0, clog:0, idle:0, cnt:0, gold:0, clogN:0, active:0, full:true});
   actions.forEach(function(a){
     // 'chore'/'water' house trips and the Go Home walk + Resting at Home block are
     // classified as Idle, as specified; only ordinary walk actions count as Walk.
@@ -1278,6 +1596,7 @@ function aggregate(){
     if (!c) return;
     catSec[c] += activeSeconds(a.start, a.end);
     catCnt[c]++;
+    if (c==='drop') catCnt.gold++;
     // An action is charged to the year it STARTED in, which hands the following year's
     // seconds to the previous year whenever one straddles midnight on 31 Dec. That is
     // invisible while the crew is busy, but with the crew nearly idle all year the
@@ -1294,7 +1613,16 @@ function aggregate(){
       var yq = Math.max(0, Math.min(nYears-1, Math.floor((dq + CAL_OFFSET) / YEAR_DAYS)));
       perYear[yq][c] += activeSeconds(ss, se);
     }
-    if (yi >= 0 && yi < nYears){ if (c==='harv') perYear[yi].cnt++; if (c==='clog') perYear[yi].clogN++; }
+    if (yi >= 0 && yi < nYears){
+      if (c==='harv') perYear[yi].cnt++;
+      if (c==='clog') perYear[yi].clogN++;
+    }
+    // A golden basket becomes actual crop output only when its drop-off COMPLETES.
+    // Attribute it to the completion year (matches the monthly cumulative output).
+    if (c==='drop'){
+      var yg = Math.max(0, Math.min(nYears-1, Math.floor((Math.floor(a.end / T) + CAL_OFFSET) / YEAR_DAYS)));
+      perYear[yg].gold++;
+    }
   });
   // Peak non-bare plant count per year: a spot counts as in use from the start
   // of its plow until the end of the harvest that clears it. Peak is the maximum
@@ -1389,13 +1717,13 @@ function aggregateFromRecord(q){
   var perYear = [];
   for (var y=0; y<rec.perYear.length; y++){
     var r = rec.perYear[y];
-    perYear.push({cnt:r.cnt, idle:r.idle, clog:r.clog, clogN:r.clogN,
+    perYear.push({cnt:r.cnt, gold:r.gold || 0, idle:r.idle, clog:r.clog, clogN:r.clogN,
                   active:r.active, full:!!r.full,
                   plow:0, sow:0, harv:0, walk:0, drop:0});
   }
   return {T:rec.T, totalDays:rec.totalDays, nYears:rec.nYears,
           catSec:{plow:0, sow:0, harv:0, walk:0, drop:0, clog:0, idle:0},
-          catCnt:{plow:0, sow:0, harv:rec.catHarv || 0, walk:0, drop:0, clog:0, idle:0},
+          catCnt:{plow:0, sow:0, harv:rec.catHarv || 0, walk:0, drop:0, clog:0, gold:rec.catGold || 0, idle:0},
           perYear:perYear, activeDaysTotal:rec.activeDaysTotal,
           winterCountInYear:function(y){ return (rec.winter && rec.winter[y]) || 0; },
           peakInYear:function(y){ return (rec.peak && rec.peak[y]) || 0; }};
@@ -1440,7 +1768,7 @@ function stats(previewQ){
     ' &middot; <b>Active Period</b> '+activeDaysTotal+' days (winter days excluded from activity statistics)</div>';
 
   var yearMonths = (previewQ && previewQ.months) ? previewQ.months.slice()
-                                                 : harvestMonths(actions, T, nYears);
+                                                 : outputMonths(actions, T, nYears);
   YEAR_MONTHS = yearMonths;
   h += '<div id="yearTableRow" style="display:flex;align-items:stretch;gap:14px;margin-top:4px">'+
        '<div style="flex:0 1 auto;min-width:0">';
@@ -1451,8 +1779,8 @@ function stats(previewQ){
   h += '<tr><td title="Number of plant harvests performed in the year">Harvest (Plant Count)</td>';
   for (var y5=0; y5<nYears; y5++) h += '<td>'+perYear[y5].cnt+'</td>';
   h += '</tr>';
-  h += '<tr><td title="Actual number of vegetables claimed from harvest in the year">Harvest (<b style="color:'+cropColor+'">'+cropName+'</b> Yield)</td>';
-  for (var y5v=0; y5v<nYears; y5v++) h += '<td style="color:'+cropColor+';font-weight:bold">'+vegYield(perYear[y5v].cnt)+'</td>';
+  h += '<tr><td title="Actual number of vegetables returned to the shed from Golden Plant harvests in the year">Harvest (<b style="color:'+cropColor+'">'+cropName+'</b> Yield)</td>';
+  for (var y5v=0; y5v<nYears; y5v++) h += '<td style="color:'+cropColor+';font-weight:bold">'+(perYear[y5v].gold || 0)+'</td>';
   h += '</tr>';
   h += '<tr><td title="The peak number of unique plant spots that actually received work in the year. 100% is usually a sign that number of plant spots can be increased for more yield. PPSU will start to fall when labor is finally the limiting factor and increasing plant spots can no longer increase yield. Simulation results actually show that peak yield can sometimes be reached a little earlier than this.">Peak Plant Spot Utilization (Count)(% of Total)</td>';
   for (var y8=0; y8<nYears; y8++){
@@ -1513,15 +1841,20 @@ h += '<tr><td title="Percentage of all worker-hours in a '+GROW_DAYS+'-day worki
   // so it is not a steady-state year. Any partial year is excluded because it is not
   // comparable with a 365-day year.
   var wlYears = qualifyingYears(A);
-  var avgOut = 0, avgOutScaled = false;
+  var avgOut = 0, avgYield = 0, avgOutScaled = false;
   if (wlYears.length){
-    var wsum = 0;
-    for (var wi=0; wi<wlYears.length; wi++) wsum += perYear[wlYears[wi]].cnt;
+    var wsum = 0, ysum = 0;
+    for (var wi=0; wi<wlYears.length; wi++){
+      wsum += perYear[wlYears[wi]].cnt;
+      ysum += (perYear[wlYears[wi]].gold || 0);
+    }
     avgOut = wsum / wlYears.length;
+    avgYield = ysum / wlYears.length;
   } else {
     // No complete year in the run at all - scale the partial run to one year.
     avgOutScaled = true;
     avgOut = catCnt.harv / Math.max(1, activeDaysTotal) * GROW_DAYS;
+    avgYield = (catCnt.gold || 0) / Math.max(1, activeDaysTotal) * GROW_DAYS;
   }
   var yrLabel = wlYears.length ? ('Y'+wlYears.map(function(y){return y+1;}).join('&ndash;Y')) : '';
   var exclY1 = wlYears.length > 0 && wlYears.indexOf(0) < 0;
@@ -1530,22 +1863,20 @@ h += '<tr><td title="Percentage of all worker-hours in a '+GROW_DAYS+'-day worki
   // already covers the exclusion, so naming a 365-day year there would be noise.
   var nonY1Partial = false;
   for (var y5=1; y5<nYears; y5++) if (!perYear[y5].full){ nonY1Partial = true; break; }
-  // A harvest count is NOT a crop yield. The simulation counts harvest actions;
-  // the crop has to be converted on top via YieldMod x BaseYield / 100. Both are
-  // shown because they differ by roughly the conversion factor, and the yield
-  // half is bold and coloured so the two are never read as one number.
-  function rateBoth(x){
-    return x.toFixed(0)+' harvests/yr (<b style="color:'+cropColor+'">'+vegYield(x)+' '+cropName+'/yr</b>)';
+  // A harvest count is NOT a crop yield. Only completed golden-plant basket drops
+  // create vegetables; total harvest actions stay shown separately as crew activity.
+  function rateBoth(h, y){
+    return h.toFixed(0)+' harvests/yr (<b style="color:'+cropColor+'">'+Math.round(y)+' '+cropName+'/yr</b>)';
   }
   // Average Output stands on its own directly under the Per Year table: it is
   // the measured number everything else on the page is read against.
   h += '<div style="font-size:12.5px;color:#555;margin-top:8px;line-height:1.6">'+
-    '<b>Average Output: '+rateBoth(avgOut)+'</b> &mdash; what the crew actually delivered in '+
+    '<b>Average Output: '+rateBoth(avgOut, avgYield)+'</b> &mdash; what the crew actually delivered in '+
     'this simulation, averaged over '+(avgOutScaled ? 'the partial run, scaled up to a full year' : yrLabel)+'. '+
     (exclY1 ? '<b>Y1 is excluded</b> from statistics due to no Spring harvest from prior year. ' : '')+
     (avgOutScaled || !nonY1Partial ? '' : 'Any partial year is excluded as well, being shorter than a 365-day year. ')+
     '</div>';
-  var plotCrop = vegYield(avgOut);
+  var plotCrop = Math.round(avgYield);
   var plotAreaCp = (pm && pm.ok && pm.plotArea > 0) ? pm.plotArea / UU_PER_CP : 0;
   var plotLandEff = plotAreaCp > 0 ? plotCrop / plotAreaCp : null;
   var plotIsSquare = fwCm != null && flCm != null && Math.abs(fwCm - flCm) <= 1;
@@ -1748,9 +2079,9 @@ function limitSig(squareOn){
   var box = document.getElementById('makeSquare');
   var sq = (squareOn === undefined) ? !!(box && box.checked) : !!squareOn;
   var p = ['adv', sq ? 'square' : 'fixed-rows', CFG.crop, CFG.winterMult, CFG.simDays, NW, families,
-           CFG_YM, CFG.refuel, CFG.refuelFirstDay, CFG.rewater, CFG.rewaterFirstDay,
+           CFG_YM, CFG.refuel, CFG.refuelFirstDay, CFG.rewater, currentWaterDays().join(','),
            CROP_BASEYIELD[CFG.crop], CROP_DAILYGROWTH[CFG.crop], CROP_SEEDCOST[CFG.crop], SMALL_ADD,
-           CFG.plow, CFG.sow, CFG.harv, CFG.dropLoot, CFG.pauseDrop,
+           CFG.plow, CFG.sow, CFG.harv, CFG.dropLoot, CFG.pauseDrop, CFG.workTransitionDelay,
            CFG.walkSpd, CFG.cmIdx, CFG.tick, limitPlotKey()];
   return p.join('|');
 }
@@ -1766,9 +2097,9 @@ function sizeFundSig(){
   var box = document.getElementById('makeSquare');
   var sq = !!(box && box.checked);
   var p = ['adv', sq ? 'square' : 'fixed-rows', CFG.crop, CFG.winterMult,
-           CFG.simDays, CFG.refuel, CFG.refuelFirstDay, CFG.rewater, CFG.rewaterFirstDay,
+           CFG.simDays, CFG.refuel, CFG.refuelFirstDay, CFG.rewater, currentWaterDays().join(','),
            CROP_BASEYIELD[CFG.crop], CROP_DAILYGROWTH[CFG.crop], CROP_SEEDCOST[CFG.crop], SMALL_ADD,
-           CFG.plow, CFG.sow, CFG.harv, CFG.dropLoot, CFG.pauseDrop,
+           CFG.plow, CFG.sow, CFG.harv, CFG.dropLoot, CFG.pauseDrop, CFG.workTransitionDelay,
            CFG.walkSpd, CFG.cmIdx, CFG.tick, sizeBaseYM(), limitPlotKey()];
   return p.join('|');
 }
@@ -1790,8 +2121,8 @@ function modelEpochSig(){
   var p = ['epoch', GAME_VERSION, 'adv',
            (sqEl && sqEl.checked) ? 'square' : 'fixed',
            CFG.winterMult, CFG.simDays, CFG.refuel, CFG.refuelFirstDay,
-           CFG.rewater, CFG.rewaterFirstDay, sizeBaseYM(), SMALL_ADD,
-           CFG.plow, CFG.sow, CFG.harv, CFG.dropLoot, CFG.pauseDrop,
+           CFG.rewater, currentWaterDays().join(','), sizeBaseYM(), SMALL_ADD,
+           CFG.plow, CFG.sow, CFG.harv, CFG.dropLoot, CFG.pauseDrop, CFG.workTransitionDelay,
            CFG.walkSpd, CFG.cmIdx, CFG.tick,
            CROP_BASEYIELD[70], CROP_BASEYIELD[98], CROP_BASEYIELD[126],
            CROP_SEEDCOST[70], CROP_SEEDCOST[98], CROP_SEEDCOST[126],
@@ -1856,10 +2187,11 @@ function captureSetupSnapshot(){
     makeSquare:!!(msEl && msEl.checked),
     capUnit:setupFieldVal('capUnit'), capT:setupFieldVal('capT'), simDays:CFG.simDays,
     refuelDays:setupFieldVal('refuelDays'), refuelFirstDay:setupFieldVal('refuelFirstDay'),
-    rewaterDays:setupFieldVal('rewaterDays'), rewaterFirstDay:setupFieldVal('rewaterFirstDay'),
+    rewaterDays:setupFieldVal('rewaterDays'), waterDays:currentWaterDays().join(','),
     tick:setupFieldVal('tick'), plow:setupFieldVal('plow'), sow:setupFieldVal('sow'),
     harv:setupFieldVal('harv'), pauseDrop:setupFieldVal('pauseDrop'),
-    dropLoot:setupFieldVal('dropLoot'), winterMult:setupFieldVal('winterMult'),
+    dropLoot:setupFieldVal('dropLoot'), workTransitionDelay:setupFieldVal('workTransitionDelay'),
+    winterMult:setupFieldVal('winterMult'),
     walkSpd:setupFieldVal('walkSpd'), cmIdx:setupFieldVal('cmIdx'),
     baseDailyGrowthRateBeetroots:setupFieldVal('baseDailyGrowthRateBeetroots'),
     baseDailyGrowthRateCarrots:setupFieldVal('baseDailyGrowthRateCarrots'),
@@ -1923,7 +2255,7 @@ function restoreSetupSnapshot(setup, fit){
   if (!setup) return false;
   SETUP_RESTORING = true;
   try {
-    var dmIds = ['tick','plow','sow','harv','pauseDrop','dropLoot','winterMult',
+    var dmIds = ['tick','plow','sow','harv','pauseDrop','dropLoot','workTransitionDelay','winterMult',
                  'walkSpd','cmIdx','smallAdd',
                  'baseDailyGrowthRateBeetroots','baseDailyGrowthRateCarrots','baseDailyGrowthRateCabbages',
                  'baseYieldBeetroots','baseYieldCarrots',
@@ -1935,9 +2267,14 @@ function restoreSetupSnapshot(setup, fit){
     setFieldVal('refuelDays', setup.refuelDays);
     setFieldVal('refuelFirstDay', setup.refuelFirstDay);
     setFieldVal('rewaterDays', setup.rewaterDays);
-    setFieldVal('rewaterFirstDay', setup.rewaterFirstDay);
+    var wdSnapRaw = (setup.waterDays !== undefined && setup.waterDays !== null)
+      ? setup.waterDays : WATER_DAYS_BY_FAMILY.join(',');
+    var wdSnap = parseWaterDaysText(wdSnapRaw, 4);
+    CFG.waterDays = wdSnap.days.slice(0, 4);
+    setFieldVal('waterDays', CFG.waterDays.join(','));
     setFieldChecked('makeSquare', setup.makeSquare);
     setFieldVal('nFamilies', setup.families);
+    try { refreshWaterDaysState(true); } catch (e) {}
     setFieldVal('yieldMod', setup.yieldMod);
     setFieldChecked('smallholding', setup.smallholding);
     setFieldVal('plotModeSel', setup.plotMode);
@@ -2283,10 +2620,10 @@ function cacheMB(b){ return (b / 1048576).toFixed(2) + ' MB'; }
 // pipe-separated fields in order. Used to say WHICH settings make an older cache inactive.
 var EPOCH_FIELD_LABELS = [
   '', 'Game Version', 'Mode', 'Make Square', 'Winter Growth Multiplier', 'Sim length',
-  'Time to Refuel (days)', 'Refuel First Day', 'Time to Re-water (days)', 'Re-Water First Day',
-  'YieldMod', 'Smallholding Additive Multiplier', 'Plow (s)', 'Sow (s)', 'Harvest (s)',
-  'Drop Loot (s)', 'Pause to Drop Loot (s)', 'Walk speed (cm/s)', 'Plant Separation (cm)',
-  'Day Tick Duration (s)',
+  'Fuel trip duration (days)', 'Refuel First Day', 'Water trip duration (days)',
+  'Water Consumption Days', 'YieldMod', 'Smallholding Additive Multiplier', 'Plow (s)', 'Sow (s)', 'Harvest (s)',
+  'Drop Loot (s)', 'Pause to Drop Loot (s)', 'Work Transition Delay (s)',
+  'Walk speed (cm/s)', 'Plant Separation (cm)', 'Day Tick Duration (s)',
   'BaseYieldPer100Plants:Beetroots', 'BaseYieldPer100Plants:Carrots', 'BaseYieldPer100Plants:Cabbages',
   'SeedCost (RW):Beetroots', 'SeedCost (RW):Carrots', 'SeedCost (RW):Cabbages',
   'BaseDailyGrowthRate:Beetroots', 'BaseDailyGrowthRate:Carrots', 'BaseDailyGrowthRate:Cabbages'
@@ -2345,13 +2682,13 @@ function epochHtmlEsc(t){
   return String(t).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/'/g,'&#39;');
 }
 var EPOCH_INPUT_IDS = {
-  4:'winterMult', 6:'refuelDays', 7:'refuelFirstDay', 8:'rewaterDays', 9:'rewaterFirstDay',
+  4:'winterMult', 6:'refuelDays', 7:'refuelFirstDay', 8:'rewaterDays', 9:'waterDays',
   11:'smallAdd', 12:'plow', 13:'sow', 14:'harv', 15:'dropLoot', 16:'pauseDrop',
-  17:'walkSpd', 18:'cmIdx', 19:'tick',
-  20:'baseYieldBeetroots', 21:'baseYieldCarrots', 22:'baseYieldCabbages',
-  23:'seedCostBeetroots', 24:'seedCostCarrots', 25:'seedCostCabbages',
-  26:'baseDailyGrowthRateBeetroots', 27:'baseDailyGrowthRateCarrots',
-  28:'baseDailyGrowthRateCabbages'
+  17:'workTransitionDelay', 18:'walkSpd', 19:'cmIdx', 20:'tick',
+  21:'baseYieldBeetroots', 22:'baseYieldCarrots', 23:'baseYieldCabbages',
+  24:'seedCostBeetroots', 25:'seedCostCarrots', 26:'seedCostCabbages',
+  27:'baseDailyGrowthRateBeetroots', 28:'baseDailyGrowthRateCarrots',
+  29:'baseDailyGrowthRateCabbages'
 };
 function epochCountClickAttrs(ep){
   return 'data-epoch="' + epochHtmlEsc(ep) + '" role="button" tabindex="0" ' +
@@ -2398,6 +2735,13 @@ function applyEpochSettingsToUI(epochStr){
       setFieldVal(EPOCH_INPUT_IDS[i], tgtP[i]);
       changed = true;
     }
+  }
+  if (tgtP[9] !== curP[9]){
+    var wdEpoch = parseWaterDaysText(tgtP[9], 4);
+    CFG.waterDays = wdEpoch.days.slice(0, 4);
+    var wdEl = document.getElementById('waterDays');
+    if (wdEl) wdEl.value = waterDaysForFamilies(waterDaysFieldCount()).join(',');
+    try { updateWaterDayHint(); } catch (e) {}
   }
   // Sim length is stored as resolved days. Keep the current unit when it expresses the
   // exact day count, otherwise switch the unit to days.
@@ -2594,14 +2938,15 @@ function cacheTelemetryHTML(){
 }
 // The four figures the plot carries, from one aggregated run. Same qualifying
 // years and the same formulas as the ceilings block, so curve and panel agree.
-// One bucket per calendar month, Jan..Dec, for every year in the run. Used by the
-// per-year cumulative chart and by each Find Size Limits point cached from its longsim.
-function harvestMonths(actions, T, nYears){
+// One bucket per calendar month, Jan..Dec, for every year in the run. Counts only
+// completed drop-offs of golden-plant baskets (actual crop output), not all harvests.
+// Used by the per-year cumulative chart and by each Find Size Limits point.
+function outputMonths(actions, T, nYears){
   var nMon = Math.max(12, nYears * 12), months = [], mi;
   for (mi=0; mi<nMon; mi++) months.push(0);
   for (var ai=0; ai<actions.length; ai++){
     var ac = actions[ai];
-    if (ac.type !== 'harvest') continue;
+    if (ac.type !== 'drop') continue;
     var cd = calDate(Math.floor(ac.end / T));
     var mIdx = cd.y * 12 + cd.m;
     if (mIdx >= 0 && mIdx < nMon) months[mIdx]++;
@@ -2615,7 +2960,7 @@ function yearSummaryFromA(A){
   var rows = [], peak = [], winter = [];
   for (var y=0; y<A.nYears; y++){
     var Y = A.perYear[y];
-    rows.push({cnt:Y.cnt, idle:Y.idle, clog:Y.clog, clogN:Y.clogN,
+    rows.push({cnt:Y.cnt, gold:Y.gold || 0, idle:Y.idle, clog:Y.clog, clogN:Y.clogN,
                active:Y.active, full:!!Y.full});
     peak.push(A.peakInYear(y));
     winter.push(A.winterCountInYear(y));
@@ -2623,12 +2968,13 @@ function yearSummaryFromA(A){
   return {v:1, nYears:A.nYears, totalDays:A.totalDays,
           activeDaysTotal:A.activeDaysTotal, T:A.T,
           catHarv:(A.catCnt && A.catCnt.harv) || 0,
+          catGold:(A.catCnt && A.catCnt.gold) || 0,
           perYear:rows, peak:peak, winter:winter};
 }
 function measureRun(A){
   var ys = qualifyingYears(A);
   var yr = yearSummaryFromA(A);
-  var out = 0, busy = 0, harv = 0, clog = 0, peak = 0, win = 0;
+  var out = 0, gold = 0, busy = 0, harv = 0, clog = 0, peak = 0, win = 0;
   // The per-year crop figure behind each qualifying year's mean. `crop` below stays the
   // mean, which is what every average, the panel and the CSV already use; this array is the
   // same set of numbers un-collapsed, so the limit plot can show how much the years
@@ -2636,11 +2982,11 @@ function measureRun(A){
   var cropY = [];
   for (var i=0;i<ys.length;i++){
     var y = A.perYear[ys[i]];
-    out += y.cnt; harv += y.cnt; clog += y.clog;
+    out += y.cnt; gold += (y.gold || 0); harv += y.cnt; clog += y.clog;
     win += yr.winter[ys[i]] || 0;
     busy += y.plow + y.sow + y.harv + y.walk + y.drop + y.clog;
     peak += yr.peak[ys[i]] || 0;
-    cropY.push(vegYield(y.cnt));
+    cropY.push(y.gold || 0);
   }
   var k = Math.max(1, ys.length);
   var base = k * GROW_DAYS * A.T * NW;
@@ -2675,14 +3021,14 @@ function measureRun(A){
       hist[Math.min(4, hc)]++;
     }
   }
-  var months = harvestMonths(actions, A.T, A.perYear.length);
+  var months = outputMonths(actions, A.T, A.perYear.length);
   return {n:N, out:out/k, util:(base>0 ? 100*busy/base : 0), ppsu:peak/k,
           wpsu:win/k, wpsuPct:(N>0 ? 100*(win/k)/N : 0),
           ppsuPct:(N>0 ? 100*(peak/k)/N : 0), clog:(base>0 ? 100*clog/base : 0),
           turn:(N>0 ? (out/k)/N : 0),
           hist:hist,
-          months:months,                 // monthly harvest counts, all calendar years
-          crop:vegYield(out/k),        // vegetables per year, not harvest actions
+          months:months,                 // monthly completed golden-basket returns
+          crop:Math.round(gold/k),       // actual golden-plant output per year
           cropY:cropY,                  // per qualifying year, same units as crop
           yr:yr,                        // compact all-year summary for click preview
           perCycle:(harv > 0 ? busy/harv : 0)};   // busy seconds per completed harvest
@@ -4531,7 +4877,10 @@ function walkingPlotScore(m){
   var meanGold = g ? sumGold / g : 0;
   var walk = Math.max(1, CFG.walkSpd || 195);
   var spacing = Math.max(1, CFG.cmIdx || 100);
+  // Work-transition charging observed in the live game: 84% of sows and 8% of
+  // plows pay the handoff delay (harvest never); expected cost per cycle 0.92*delay.
   var S = (CFG.plow + CFG.sow + CFG.harv) +
+          0.92 * CFG.workTransitionDelay +
           gfrac * (CFG.pauseDrop + CFG.dropLoot) +
           3 * spacing / walk +
           gfrac * (meanGold + mean50) / walk;
@@ -5316,8 +5665,8 @@ function famSig(smallAdd){
   var famBaseYM = CFG_YM - (famShEl && famShEl.checked ? famAdd : 0);
   famBaseYM = Math.max(0, Math.round(famBaseYM * 100) / 100);
   var p = ['fam', sq ? 'square' : 'fixed-rows', CFG.crop, CFG.winterMult, CFG.simDays,
-           famBaseYM, CFG.refuel, CFG.refuelFirstDay, CFG.rewater, CFG.rewaterFirstDay,
-           CFG.plow, CFG.sow, CFG.harv, CFG.dropLoot, CFG.pauseDrop,
+           famBaseYM, CFG.refuel, CFG.refuelFirstDay, CFG.rewater, currentWaterDays().join(','),
+           CFG.plow, CFG.sow, CFG.harv, CFG.dropLoot, CFG.pauseDrop, CFG.workTransitionDelay,
            CFG.walkSpd, CFG.cmIdx, CFG.tick, CROP_BASEYIELD[CFG.crop],
            CROP_DAILYGROWTH[CFG.crop]];
   p.push('sa:' + famAdd);
@@ -5680,7 +6029,7 @@ function famPump(R, w){
   var job = R.queue.shift();
   w.__busy = true; w.__famJob = job; w.__famTag = R.tag;
   try {
-    w.postMessage({famId:job.i, famTag:R.tag, n:R.n, nw:job.nw, ym:job.ym, plot:R.plotCoords});
+    w.postMessage({famId:job.i, famTag:R.tag, n:R.n, nw:job.nw, fam:job.fam, ym:job.ym, plot:R.plotCoords});
   } catch (e){
     w.__busy = false; w.__famJob = null; w.__famTag = null;
     R.queue.unshift(job);
@@ -5692,6 +6041,7 @@ function famPump(R, w){
 // run: the Golden Plant count follows CFG_YM, so the mask genuinely differs between a
 // smallholding and a non-smallholding point.
 function famRunPoint(R, job){
+  families = job.fam;
   NW = job.nw;
   CFG_YM = job.ym;
   computeGolden();
@@ -5837,6 +6187,7 @@ function stopFamSweep(silent){
   // the user's setup.
   var el = document.getElementById('nFamilies');
   if (el) el.value = String(R.fam0);
+  families = R.fam0;
   // Reverse any Smallholding delta from the last point, then put the exact saved YieldMod
   // back so rounding or a mid-sweep edit cannot leave the setup drifted.
   setSmallholding(!!R.small0);
@@ -5881,6 +6232,7 @@ function finishFamSweep(stopped){
   // will actually be in when the plot is next rendered.
   var el = document.getElementById('nFamilies');
   if (el) el.value = String(R.fam0);
+  families = R.fam0;
   setSmallholding(!!R.small0, R.smallAdd);
   var ymEl = document.getElementById('yieldMod');
   if (ymEl && R.ym0 !== null) ymEl.value = R.ym0;
@@ -5988,7 +6340,7 @@ var WORKER_GLUE =
   'CROP_DAILYGROWTH=d.setup.CROP_DAILYGROWTH;'+
   'self.postMessage({ready:true});return;}'+
   'N=d.n;NODE_X=d.plot.x;NODE_Y=d.plot.y;SHED_PT=d.plot.shed;HOUSE_PT=d.plot.house;'+
-  'if(d.nw)NW=d.nw;if(d.ym!==undefined)CFG_YM=d.ym;'+
+  'if(d.nw)NW=d.nw;if(d.fam)families=d.fam;if(d.ym!==undefined)CFG_YM=d.ym;'+
   'computeGolden();var t0=performance.now();simulate();'+
   'var pt=measureRun(aggregate());'+
   'self.postMessage({id:d.id,famId:d.famId,famTag:d.famTag,n:d.n,pt:pt,ms:performance.now()-t0});'+
@@ -6688,14 +7040,16 @@ function logSetupNow(){
   // run share one file; the row's YieldMod column marks the SH one instead.
   return {shape:shape, ym:sizeBaseYM(), rowYM:CFG_YM,
           refuelFirst:CFG.refuelFirstDay, refuel:CFG.refuel,
-          rewaterFirst:CFG.rewaterFirstDay, rewater:CFG.rewater,
+          waterDays:waterDaysLabel(), rewater:CFG.rewater,
           sim:sim, smallhold:isSH};
 }
 function logFilename(prefix, setup){
   var stamp = 'v'+GAME_VERSION;
+  var waterTok = String(setup.waterDays !== undefined && setup.waterDays !== null
+    ? setup.waterDays : waterDaysLabel()).replace(/\s*,\s*/g, '-').replace(/\s+/g, '-');
   var settings = 'YM'+Math.round(setup.ym*100)+
                  '-RF'+setup.refuelFirst+'-'+setup.refuel+
-                 '-RW'+setup.rewaterFirst+'-'+setup.rewater;
+                 '-RW'+waterTok+'-'+setup.rewater;
   var tail = setup.sim, sig = sigStamp();
   if (prefix === 'SizeLimits')
     return prefix+'_'+stamp+'_'+setup.shape+'_'+settings+'_'+tail+sig+'.csv';
@@ -7504,9 +7858,9 @@ function sizeYearCum(){
   body.innerHTML = limitCumChart(YEAR_MONTHS, w, h);
 }
 window.addEventListener('resize', function(){ sizeYearCum(); });
-// Cumulative output per CALENDAR YEAR: every year restarts at zero, so each
-// December point is exactly vegYield(that year's harvests) - the same number the
-// per-year table reports. Y1 starts at March because the run starts on 01 Mar.
+// Cumulative crop output per CALENDAR YEAR: every year restarts at zero, so each
+// December point is exactly the golden-plant baskets returned that year - the same
+// number the per-year table reports. Y1 starts at March because the run starts on 01 Mar.
 function limitCumChart(months, W, H){
   if (!months || !months.length)
     return '<span style="color:#777">No monthly data.</span>';
@@ -7519,7 +7873,7 @@ function limitCumChart(months, W, H){
   for (y=0; y<nY; y++){
     var h = 0;
     for (m=0; m<12; m++) h += months[y*12+m] || 0;
-    var v = vegYield(h);
+    var v = h;
     years.push(v);
     if (v > yMax) yMax = v;
   }
@@ -7544,7 +7898,7 @@ function limitCumChart(months, W, H){
     var d = 'M'+XC(y*12 + start).toFixed(1)+' '+YC(0).toFixed(1);
     for (m=start; m<12; m++){
       cum += months[y*12+m] || 0;
-      d += ' L'+XC(y*12 + m + 1).toFixed(1)+' '+YC(vegYield(cum)).toFixed(1);
+      d += ' L'+XC(y*12 + m + 1).toFixed(1)+' '+YC(cum).toFixed(1);
     }
     s += '<path d="'+d+'" fill="none" stroke="'+cropColor+'" stroke-width="1.5" '+
          'stroke-linejoin="round" stroke-linecap="round"/>';
@@ -9478,13 +9832,11 @@ function limitParmSvg(hx){
   var parms = [
     ['Game Version', GAME_VERSION], ['Crop', cropName], ['Families', families],
     ['Workers', NW], ['Make Square', String(sqNow)], ['YieldMod', CFG_YM] ];
-  parms.push(['Refuel Day', CFG.refuelFirstDay], ['Refuel Time', CFG.refuel],
-             ['Re-water Day', CFG.rewaterFirstDay], ['Re-water Time', CFG.rewater],
+  parms.push(['Refuel First Day', CFG.refuelFirstDay], ['Fuel trip duration (days)', CFG.refuel],
+             ['Water Days', waterDaysLabel()], ['Water trip duration (days)', CFG.rewater],
              ['Sim Length (yr)', aggregate().nYears]);
-  // One line across the full SVG width. The full list is 205 characters: at 11px it
-  // measures ~1030px, which fits the 1081px between mL and the right edge; at 12.5px it is
-  // ~1167px and had to be split over two lines.
-  return '<text x="'+hx+'" y="38" font-size="11" fill="#555">'+
+  // One line across the full SVG width (smaller type fits the longer renamed labels).
+  return '<text x="'+hx+'" y="38" font-size="9.5" fill="#555">'+
     parms.map(function(p){
       return '<tspan font-weight="bold">'+p[0]+'</tspan> '+p[1];
     }).join(' <tspan fill="#999">&middot;</tspan> ')+'</text>';
@@ -10954,7 +11306,7 @@ function applyLimitPreview(q){
   var yh = document.getElementById('yieldHint');
   if (yh) yh.innerHTML = N + ' plants \u00d7 ' + CFG_YM + ' \u00d7 ' + baseYield +
     ' / 100 = ' + (N*CFG_YM*baseYield/100).toFixed(2) + ' \u2192 <b style="color:'+
-    cropColor+'">' + vegYield(N) + ' ' + cropName + '</b> per full field harvest';
+    cropColor+'">' + vegYield(N) + ' Golden Plants</b>';
   var pv0 = document.getElementById('gridPreview');
   if (pv0) pv0.style.display = 'none';
   var ts = document.getElementById('timeSlider');
@@ -13266,14 +13618,38 @@ function busySpotsAt(tq){
   }
   return busy;
 }
+// Date + per-worker summary shown in the Time Travel readout. Kept independent of
+// the Burgage Plot preview so opening Time Travel alone (with Burgage Plot still
+// collapsed) still updates the date and scrub readout.
+function timeReadoutText(day, secs){
+  var names = [];
+  if (typeof actions !== 'undefined' && actions){
+    for (var w=0; w<NW; w++){
+      var q = workerAt(w, secs);
+      var isHomeWalk = !!(q.act && q.act.type === 'walk' && q.act.home);
+      var isHomeRest = (q.task === 'rest');
+      var where = (q.pos === -2 || isHomeWalk || isHomeRest || q.task === 'chore' || q.task === 'water')
+        ? 'house' : ((q.pos < 0) ? 'shed' : ('spot '+(q.pos+1)));
+      if (isHomeRest) names.push('w'+(w+1)+' resting at home (idle)');
+      else if (isHomeWalk) names.push('w'+(w+1)+' walking home (idle)');
+      else {
+        var verb = (q.task==='chore') ? 'doing a house chore (refuel) at ' :
+                   (q.task==='water') ? 'doing a house chore (re-water) at ' :
+                   (q.task==='walk' ? 'walking to ' : 'at ');
+        names.push('w'+(w+1)+' '+verb+where+(q.task==='idle'?' idle':''));
+      }
+    }
+  }
+  return calDayStr(day)+', Day '+day.toFixed(1)+' ('+secs.toFixed(1)+'s), '+names.join('  ');
+}
 function paintGrids(){
   // Self-heal: paintGrids is also called on its own (time slider, drag), which
   // can happen after NW or N changed but before the strip was rebuilt. Without
   // this the worker loop indexed past the end of wCells and threw. buildGrids
   // is idempotent - it returns immediately when the geometry is unchanged.
   buildGrids();
-  var bpEl2 = document.getElementById('burgagePlot');
-  if (bpEl2 && bpEl2.tagName === 'DETAILS' && !bpEl2.open){ burgageDirty = true; return; }
+  var day = sliderDay();
+  var secs = dayToSec(day);
   if (typeof LIMIT_PREVIEW !== 'undefined' && LIMIT_PREVIEW){
     if (gridSvg) while (gridSvg.firstChild) gridSvg.removeChild(gridSvg.firstChild);
     for (var pk0=0; pk0<wCells.length; pk0++){
@@ -13292,8 +13668,13 @@ function paintGrids(){
     if (dvp) dvp.textContent = 'Preview - timeline not simulated';
     return;
   }
-  var day = sliderDay();
-  var secs = dayToSec(day);
+  var bpEl2 = document.getElementById('burgagePlot');
+  if (bpEl2 && bpEl2.tagName === 'DETAILS' && !bpEl2.open){
+    burgageDirty = true;
+    var tvCollapsed = document.getElementById('timeVal');
+    if (tvCollapsed) tvCollapsed.textContent = timeReadoutText(day, secs);
+    return;
+  }
   var busy = busySpotsAt(secs);
   for (var k=0;k<gCells.length;k++){
     var g = gCells[k];
@@ -13754,6 +14135,99 @@ function familyCountValue(raw){
   n = Math.round(n);
   return Math.max(1, Math.min(4, n));
 }
+function ordinalDayLabel(n){
+  var v = Math.max(1, Math.min(28, Math.round(Number(n) || 1)));
+  var m = v % 100;
+  if (m >= 11 && m <= 13) return v + 'th';
+  if (v % 10 === 1) return v + 'st';
+  if (v % 10 === 2) return v + 'nd';
+  if (v % 10 === 3) return v + 'rd';
+  return v + 'th';
+}
+function waterDaysFieldCount(){
+  var famEl = document.getElementById('nFamilies');
+  return familyCountValue(famEl ? famEl.value : families);
+}
+function parseWaterDaysText(raw, count){
+  var s = (raw === undefined || raw === null) ? '' : String(raw);
+  var n = Math.max(1, Math.min(4, count === undefined ? waterDaysFieldCount() : count));
+  var fallback = currentWaterDays();
+  var parts = s.split(',');
+  var days = [], valid = parts.length === n;
+  for (var i = 0; i < n; i++){
+    var fb = fallback[i] !== undefined ? fallback[i] : WATER_DAYS_BY_FAMILY[i];
+    var token = (i < parts.length) ? String(parts[i]).trim() : '';
+    if (token === ''){
+      valid = false;
+      days.push(fb);
+      continue;
+    }
+    var num = Number(token);
+    if (!isFinite(num)){
+      valid = false;
+      days.push(fb);
+      continue;
+    }
+    if (Math.floor(num) !== num) valid = false;
+    var v = Math.round(num);
+    if (v < 1 || v > 28) valid = false;
+    days.push(Math.max(1, Math.min(28, v)));
+  }
+  return {days:days, valid:valid, text:days.join(',')};
+}
+function currentWaterDays(){
+  var d = CFG && CFG.waterDays;
+  if (d && d.length >= 4){
+    var out = [];
+    for (var i = 0; i < 4; i++){
+      var v = Math.round(Number(d[i]));
+      if (!isFinite(v)) v = WATER_DAYS_BY_FAMILY[i];
+      out.push(Math.max(1, Math.min(28, v)));
+    }
+    return out;
+  }
+  return WATER_DAYS_BY_FAMILY.slice(0, 4);
+}
+function waterDaysForFamilies(n){
+  return currentWaterDays().slice(0, familyCountValue(n));
+}
+function waterDaysLabel(n){
+  var k = (n === undefined || n === null) ? families : n;
+  return waterDaysForFamilies(k).join(', ');
+}
+function updateWaterDayHint(days){
+  var el = document.getElementById('waterDayHint');
+  if (!el) return;
+  var n = waterDaysFieldCount();
+  var arr = (days && days.length) ? days.slice(0, n) : waterDaysForFamilies(n);
+  el.textContent = arr.map(ordinalDayLabel).join(', ') + ' of each month';
+}
+function refreshWaterDaysState(fixValue){
+  var count = waterDaysFieldCount();
+  var cur = currentWaterDays();
+  var el = document.getElementById('waterDays');
+  if (!el){
+    updateWaterDayHint(cur.slice(0, count));
+    return parseWaterDaysText(cur.slice(0, count).join(','), count);
+  }
+  var res = parseWaterDaysText(el.value, count);
+  if (fixValue){
+    if (el.value !== res.text) el.value = res.text;
+    res = parseWaterDaysText(el.value, count);
+    el.classList.remove('water-bad');
+    el.setAttribute('aria-invalid', 'false');
+    var full = cur.slice(0, 4);
+    for (var i = 0; i < count; i++) full[i] = res.days[i];
+    CFG.waterDays = full;
+  } else {
+    // Live typing only previews the flavor/validity: CFG keeps the committed
+    // schedule until change/blur so a fixed-back edit is a true no-op.
+    el.classList.toggle('water-bad', !res.valid);
+    el.setAttribute('aria-invalid', res.valid ? 'false' : 'true');
+  }
+  updateWaterDayHint(res.days);
+  return res;
+}
 // Reads every control into CFG / CFG_YM / N / families / NW. Split out of refresh() so a
 // Find limit sweep can pull what the fields show right now: the spinner fields (capT
 // included) refresh on an 800ms debounce, so a sweep started inside that window used to
@@ -13772,6 +14246,7 @@ function pullCfg(){
   CFG.harv    = readNum('harv', CFG.harv, 0.001, 10000);
   CFG.pauseDrop = readNum('pauseDrop', CFG.pauseDrop, 0, 10000);
   CFG.dropLoot = readNum('dropLoot', CFG.dropLoot, 0.001, 10000);
+  CFG.workTransitionDelay = readNum('workTransitionDelay', CFG.workTransitionDelay, 0, 10000);
   var csEl = document.getElementById('cropSelect');
   if (csEl){
     var cv = parseInt(csEl.value, 10);
@@ -13783,7 +14258,6 @@ function pullCfg(){
   CFG.refuel = readNum('refuelDays', CFG.refuel, 0, 3650);
   CFG.refuelFirstDay = readNum('refuelFirstDay', CFG.refuelFirstDay, 0, 31);
   CFG.rewater = readNum('rewaterDays', CFG.rewater, 0, 3650);
-  CFG.rewaterFirstDay = readNum('rewaterFirstDay', CFG.rewaterFirstDay, 0, 31);
   try { syncChoreFields(); } catch (e) {}
   CROP_BASEYIELD[70] = readNum('baseYieldBeetroots', CROP_BASEYIELD[70], 0, 10000);
   CROP_BASEYIELD[98] = readNum('baseYieldCarrots', CROP_BASEYIELD[98], 0, 10000);
@@ -13811,6 +14285,7 @@ CFG.simDays = (document.getElementById('capUnit').value === 'y')
   var famEl = document.getElementById('nFamilies');
   if (famEl && famEl.value !== String(families)) famEl.value = String(families);
   NW  = Math.max(1, Math.min(30, families * famMult));
+  try { refreshWaterDaysState(true); } catch (e) {}
 }
 // Advanced plot failure: cover the Time Control and Worker Timeline bodies with the same
 // message Simulation Results & Statistics shows, without destroying their DOM (the slider, ruler and
@@ -13909,7 +14384,7 @@ function refresh(){
     var yh = document.getElementById('yieldHint');
     if (yh) yh.innerHTML = N + ' plants \u00d7 ' + CFG_YM + ' \u00d7 ' + baseYield
       + ' / 100 = ' + (N*CFG_YM*baseYield/100).toFixed(2) + ' \u2192 <b style="color:'+cropColor+'">'
-      + vegYield(N) + ' ' + cropName + '</b> per full field harvest';
+      + vegYield(N) + ' Golden Plants</b>';
     var pv0=document.getElementById('gridPreview'); if(pv0) pv0.style.display='none';
     document.getElementById('timeSlider').max = String(CFG.simDays + 1);
     LAST_MODEL_EPOCH = modelEpochSig();
@@ -14474,7 +14949,7 @@ document.getElementById('cropSelect').addEventListener('change', function(e){
    'baseDailyGrowthRateBeetroots','baseDailyGrowthRateCarrots','baseDailyGrowthRateCabbages',
    'baseYieldBeetroots','baseYieldCarrots','baseYieldCabbages',
    'seedCostBeetroots','seedCostCarrots','seedCostCabbages','dropLoot','pauseDrop',
-   'smallAdd'].forEach(function(id){
+   'workTransitionDelay','smallAdd'].forEach(function(id){
   document.getElementById(id).addEventListener('change', refresh);
 });
 // Spinner fields (number of plants, workers, sim length). Each arrow press
@@ -14491,6 +14966,7 @@ var SIM_DEBOUNCE_MS = 800, simTimer = null;
   function forceFamily(){
     var v = familyCountValue(famEl.value);
     if (famEl.value !== String(v)) famEl.value = String(v);
+    refreshWaterDaysState(true);
   }
   famEl.addEventListener('input', function(){
     if (famEl.value === '' || famEl.value === '-') return;
@@ -14501,8 +14977,9 @@ var SIM_DEBOUNCE_MS = 800, simTimer = null;
   famEl.addEventListener('change', forceFamily);
   famEl.addEventListener('blur', forceFamily);
 })();
-// Grey out the related chore fields/labels when a chore's First Day is 0. The fields
-// remain fully editable (never disabled), so typing a nonzero day immediately re-enables them.
+// Grey out the refuel pair (Refuel First Day + Fuel trip duration) when Refuel First Day is 0.
+// The fields remain fully editable (never disabled), so typing a nonzero day re-enables them.
+// Water trip duration is always active (water is driven by fixed plot water days).
 function syncChoreFields(){
   function setChoreOff(firstId, daysId){
     var first = document.getElementById(firstId), days = document.getElementById(daysId);
@@ -14523,9 +15000,8 @@ function syncChoreFields(){
     }
   }
   setChoreOff('refuelFirstDay', 'refuelDays');
-  setChoreOff('rewaterFirstDay', 'rewaterDays');
 }
-['refuelFirstDay','rewaterFirstDay'].forEach(function(id){
+['refuelFirstDay'].forEach(function(id){
   var el = document.getElementById(id);
   if (el){
     el.addEventListener('input', syncChoreFields);
@@ -14533,15 +15009,33 @@ function syncChoreFields(){
   }
 });
 syncChoreFields();
+refreshWaterDaysState(true);
+(function(){
+  var el = document.getElementById('waterDays');
+  if (!el) return;
+  el.addEventListener('input', function(){ refreshWaterDaysState(false); });
+  el.addEventListener('change', function(){
+    var before = currentWaterDays().join(',');
+    refreshWaterDaysState(true);
+    var after = currentWaterDays().join(',');
+    if (after !== before) setupDeferSim();
+  });
+  el.addEventListener('blur', function(){
+    var before = currentWaterDays().join(',');
+    refreshWaterDaysState(true);
+    var after = currentWaterDays().join(',');
+    if (after !== before) setupDeferSim();
+  });
+})();
 // Setup-and-view spinners: the 3 s countdown rule, not the old 800 ms debounce.
-['nFamilies','capT','yieldMod','refuelDays','refuelFirstDay','rewaterDays','rewaterFirstDay'].forEach(function(id){
+['nFamilies','capT','yieldMod','refuelDays','refuelFirstDay','rewaterDays'].forEach(function(id){
   var el = document.getElementById(id);
   if (el) el.addEventListener('change', setupDeferSim);
 });
 // Any setup control that can start the 3 s countdown also cancels a pending one on
 // mouse-down, so a slider drag or a spinner click never lets an older countdown fire
 // mid-interaction. The new countdown starts on the control's change (mouse-up).
-['nFamilies','capT','yieldMod','refuelDays','refuelFirstDay','rewaterDays','rewaterFirstDay',
+['nFamilies','capT','yieldMod','refuelDays','refuelFirstDay','rewaterDays','waterDays',
  'plotW','plotL','plotWRange','plotLRange'].forEach(function(id){
   var el = document.getElementById(id);
   if (el) el.addEventListener('pointerdown', function(){ plotCountdownCancel(); });
@@ -14627,7 +15121,7 @@ initIndicatorDrag();
 var DATA_BASE = 'https://manorlordstheorycraft.github.io/MLTC-Veggie-Backyard-Simulator/';
 // Game-variables signature used on cache/log files (prefix G), replaced by the id in
 // the published defaultGameVariables.json when that file loads.
-var KGV_ID = 'G-0.8.126-e9c1503e';
+var KGV_ID = 'G-0.8.126-e0a87fae';
 // The Simulation considerations table is maintained in simulationNotes.json.
 (function(){
   var body = document.getElementById('simNotesBody');
@@ -14687,6 +15181,7 @@ var KGV_ID = 'G-0.8.126-e9c1503e';
     ['harv','simulation.harvestSeconds'],
     ['pauseDrop','simulation.pauseToDropLootSeconds'],
     ['dropLoot','simulation.dropLootSeconds'],
+    ['workTransitionDelay','simulation.workTransitionDelaySeconds'],
     ['walkSpd','simulation.walkSpeedCmPerSec'],
     ['cmIdx','simulation.plantSeparationCm'],
     ['winterMult','simulation.winterGrowthMultiplier'],

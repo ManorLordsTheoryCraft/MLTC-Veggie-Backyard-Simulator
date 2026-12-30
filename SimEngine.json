@@ -1,7 +1,7 @@
 {
-  "id": "E-491ff5fe",
+  "id": "E-379ad80a",
   "idRecipe": "fnv1a32 over UTF-8 of the compact JSON of {constants, engineVersion} with keys sorted (numeric keys in numeric order)",
-  "engineVersion": "v16.0.0",
+  "engineVersion": "v16.6.0",
   "constants": {
     "adv2aCols": 0.75,
     "advB": 100,
@@ -37,6 +37,8 @@
     "shedOffsetFrac": 0.45,
     "shedSample": 50,
     "shedStep": 20,
+    "sowAoeR2": 49284,
+    "sowHitSec": 1.818,
     "spacing": 400,
     "sweepStep": 10,
     "tol2": 10,
@@ -44,6 +46,7 @@
       "70": 4,
       "98": 3,
       "126": 2.5
-    }
+    },
+    "waterDaysByFamily": [1, 8, 17, 22]
   }
 }

@@ -1,0 +1,7 @@
+Crop,Families,Workers,YieldMod,Frontage,RLE Ref Output/yr,RLE Ref Length,RLE Ref Ext Cost Mod,RLE Ref Seed Cost,RLE Ref RLE%,Land Efficient Zone Output/yr,Land Efficient Zone Length,Land Efficient Zone Ext Cost Mod,Land Efficient Zone Seed Cost,Land Efficient Zone RLE%,Recommended Output/yr,Recommended Length,Recommended Ext Cost Mod,Recommended Seed Cost,Recommended RLE%,Sim Time (s),Time Stamp,Run Signature
+Beetroots,2,4,1.10,2300,48,3200,+0%,20 RW,100%,48 to 141,3200 to 7800,+0% to +300%,20 to 80 RW,100 to 121%,115,4900,+110%,42 RW,156%,18.4,2026-12-31T20:49:47.641,R-74d85469548571b9
+Beetroots,2,6,1.30 (SH),2300,60,3200,+0%,20 RW,100%,60 to 254,3200 to 13600,+0% to +690%,20 to 158 RW,100%,186,6100,+190%,58 RW,163%,78.6,2026-12-31T20:58:12.238,R-d44186696f16f779
+Carrots,2,4,1.10,2300,57,3200,+0%,32 RW,100%,57 to 213,3200 to 10500,+0% to +480%,32 to 186 RW,100 to 114%,142,5300,+140%,77 RW,150%,26.0,2026-12-31T21:23:57.847,R-864205af152d60bf
+Carrots,2,6,1.30 (SH),2300,66,3200,+0%,32 RW,100%,66 to 334,3200 to 14600,+0% to +750%,32 to 272 RW,100 to 111%,197,5900,+180%,90 RW,162%,105.2,2026-12-31T21:33:34.924,R-5de429af9d5e31ff
+Cabbages,2,4,1.10,2300,57,3200,+0%,48 RW,100%,57 to 257,3200 to 12700,+0% to +630%,48 to 350 RW,100 to 114%,196,7100,+260%,173 RW,155%,36.8,2026-12-31T22:00:05.073,R-a998066f4804c17f
+Cabbages,2,6,1.30 (SH),2300,68,3200,+0%,48 RW,100%,68 to 364,3200 to 15400,+0% to +800%,48 to 432 RW,100 to 111%,304,8900,+380%,230 RW,161%,109.6,2026-12-31T22:09:54.086,R-fa52946f09a42cff

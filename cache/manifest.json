@@ -1,6 +1,103 @@
 {
   "schema": 1,
-  "generated": "2026-12-28T01:30:21+08:00",
+  "generated": "2026-12-31T23:52:40+08:00",
   "note": "Readonly reference cache. Files are JSONL named <setup>__G<kgv8>__E<eng8>.jsonl; the page validates both stamps before use.",
-  "files": []
+  "files": [
+    {
+      "name": "SizeLimits_v0.8.126_Rect-F2300_YM110-RF0-1-RW1-1-FPSoff_7y__Ge0a87fae__E379ad80a.jsonl",
+      "bytes": 566458,
+      "sha256": "a792615d980d0a14f3d620a92f38b4d502a4fc47df80a70fe020b308e3d2d179",
+      "entries": 6,
+      "kgv": [
+        "G-0.8.126-e0a87fae"
+      ],
+      "eng": [
+        "E-379ad80a"
+      ]
+    },
+    {
+      "name": "SizeLimits_v0.8.126_Rect-F2300_YM110-RF0-1-RW1-8-1-FPSoff_7y__Ge0a87fae__E379ad80a.jsonl",
+      "bytes": 1079303,
+      "sha256": "e292c01d6d9b8fde7cc7510e7bf3a99151f1c73cb0d5622c9815443b32dc4267",
+      "entries": 6,
+      "kgv": [
+        "G-0.8.126-e0a87fae"
+      ],
+      "eng": [
+        "E-379ad80a"
+      ]
+    },
+    {
+      "name": "SizeLimits_v0.8.126_Rect-F2300_YM110-RF0-1-RW1-8-17-1-FPSoff_7y__Ge0a87fae__E379ad80a.jsonl",
+      "bytes": 1457874,
+      "sha256": "71b25df4b89c04b0b70d8511e78f19e5a96ac8fbace4ba1e64ad05c81d6a79a9",
+      "entries": 6,
+      "kgv": [
+        "G-0.8.126-e0a87fae"
+      ],
+      "eng": [
+        "E-379ad80a"
+      ]
+    },
+    {
+      "name": "SizeLimits_v0.8.126_Rect-F2300_YM110-RF0-1-RW1-8-17-22-1-FPSoff_7y__Ge0a87fae__E379ad80a.jsonl",
+      "bytes": 1788856,
+      "sha256": "09df4cadc52367c5eea378b33e1b2a24f34c91c237870f16642ce95a7d97f54d",
+      "entries": 6,
+      "kgv": [
+        "G-0.8.126-e0a87fae"
+      ],
+      "eng": [
+        "E-379ad80a"
+      ]
+    },
+    {
+      "name": "SizeLimits_v0.8.126_Square_YM110-RF0-1-RW1-1-FPSoff_7y__Ge0a87fae__E379ad80a.jsonl",
+      "bytes": 279980,
+      "sha256": "77a8627eca91d7a86a20220c34897bdaf894757abdb88f6783642b2ddf8288e9",
+      "entries": 6,
+      "kgv": [
+        "G-0.8.126-e0a87fae"
+      ],
+      "eng": [
+        "E-379ad80a"
+      ]
+    },
+    {
+      "name": "SizeLimits_v0.8.126_Square_YM110-RF0-1-RW1-8-1-FPSoff_7y__Ge0a87fae__E379ad80a.jsonl",
+      "bytes": 432959,
+      "sha256": "79218e0259e56d2a7a1cee2e7a5fd0063a2fbce3f3e455bb1ba12ccc0edd4187",
+      "entries": 6,
+      "kgv": [
+        "G-0.8.126-e0a87fae"
+      ],
+      "eng": [
+        "E-379ad80a"
+      ]
+    },
+    {
+      "name": "SizeLimits_v0.8.126_Square_YM110-RF0-1-RW1-8-17-1-FPSoff_7y__Ge0a87fae__E379ad80a.jsonl",
+      "bytes": 535412,
+      "sha256": "c71221e69edaf126b0f27e2081f871f6458f9987e671ff75acfe2cdb669cecbe",
+      "entries": 6,
+      "kgv": [
+        "G-0.8.126-e0a87fae"
+      ],
+      "eng": [
+        "E-379ad80a"
+      ]
+    },
+    {
+      "name": "SizeLimits_v0.8.126_Square_YM110-RF0-1-RW1-8-17-22-1-FPSoff_7y__Ge0a87fae__E379ad80a.jsonl",
+      "bytes": 637685,
+      "sha256": "72443bd01d93480128909614d02f697f7396e88f89fb9099226fcdd197b96701",
+      "entries": 6,
+      "kgv": [
+        "G-0.8.126-e0a87fae"
+      ],
+      "eng": [
+        "E-379ad80a"
+      ]
+    }
+  ]
 }

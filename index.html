@@ -269,23 +269,23 @@ input.water-bad { border-color: #b00020; background: #fff5f5; }
     <input id="capT" type="number" min="1" max="20000" step="1" value="7" style="width:76px">
     <label for="gameSpeed" style="margin-left:14px">Game speed (&times;)</label>
     <select id="gameSpeed" style="font-size:13px;width:54px">
-      <option value="1" selected>1</option><option value="4">4</option><option value="8">8</option><option value="12">12</option>
+      <option value="1">1</option><option value="4">4</option><option value="8" selected>8</option><option value="12">12</option>
     </select>
     <label for="fps" style="margin-left:10px"
       title="Frames per second of the session being modelled. Frame quantization compensation is always applied using this FPS and Game speed. Measured live: 30 fps unfocused (old capture), ~196 fps focused; another session measured 120 fps unfocused.">FPS</label>
     <input id="fps" type="number" value="60" min="1" max="1000" step="1" style="width:58px">
-    <span id="gameSpeedErrorHint" class="hint" style="margin-left:10px">Frame quantization error for a Walk-Plough-Sow chain: +0.3%. This is time lost per action.</span>
+    <span id="gameSpeedErrorHint" class="hint" style="margin-left:10px">Frame quantization error for a Walk-Plough-Sow chain: +3.1%. This is time lost per action.</span>
   </div>
   <div class="toolbar">
     <label for="refuelFirstDay" title="Day month on which the first fueling is requested. Actual delivery day-of-month sets the next refueling day in the following month (clamped to the month length). Set to 0 to disable refueling tasks.">Refuel First Day</label>
     <input id="refuelFirstDay" type="number" value="0" min="0" max="31" step="1" style="width:60px"
       title="Day month on which the first fueling is requested. Actual delivery day-of-month sets the next refueling day in the following month (clamped to the month length). Set to 0 to disable refueling tasks.">
-    <label for="refuelDays" style="margin-left:14px" title="Round-trip duration for a worker sent to collect fuel for the burgage plot. This depends on how far the nearest Storehouse is. 1.7 days is about right for a distance a few Corpse pits away.">Fuel trip duration (days)</label>
-    <input id="refuelDays" type="number" value="1" min="0" step="0.5" style="width:76px"
-      title="Round-trip duration for a worker sent to collect fuel for the burgage plot. This depends on how far the nearest Storehouse is. 1.7 days is about right for a distance a few Corpse pits away.">
-    <label for="rewaterDays" style="margin-left:14px" title="Round-trip duration for a worker sent to collect water for the burgage plot. This depends on how far the nearest Water Well is. 1.7 days is about right for a distance a few Corpse pits away.">Water trip duration (days)</label>
-    <input id="rewaterDays" type="number" value="1" min="0" step="0.5" style="width:76px"
-      title="Round-trip duration for a worker sent to collect water for the burgage plot. This depends on how far the nearest Water Well is. 1.7 days is about right for a distance a few Corpse pits away.">
+    <label for="refuelDays" style="margin-left:14px" title="Round-trip duration for a worker sent to collect fuel for the burgage plot, in days at 1x Game Speed. Depends on how far the nearest Storehouse is. Used only when Refuel First Day is above 0. 2 days is about right for Storehouse about 4 Corpse Pits away.">Fuel trip duration (days)</label>
+    <input id="refuelDays" type="number" value="2" min="0" step="0.5" style="width:76px"
+      title="Round-trip duration for a worker sent to collect fuel for the burgage plot, in days at 1x Game Speed. Depends on how far the nearest Storehouse is. Used only when Refuel First Day is above 0. 2 days is about right for Storehouse about 4 Corpse Pits away.">
+    <label for="rewaterDays" style="margin-left:14px" title="Round-trip duration for a worker sent to collect water for the burgage plot, in days at 1x Game Speed. Depends on how far the nearest Water Well is. 2 days is about right for Well about 4 Corpse Pits away.">Water trip duration (days)</label>
+    <input id="rewaterDays" type="number" value="2" min="0" step="0.5" style="width:76px"
+      title="Round-trip duration for a worker sent to collect water for the burgage plot, in days at 1x Game Speed. Depends on how far the nearest Water Well is. 2 days is about right for Well about 4 Corpse Pits away.">
     <label for="waterDays" style="margin-left:14px">Water Consumption Days</label>
     <input id="waterDays" type="text" value="1" inputmode="numeric" autocomplete="off" spellcheck="false" style="width:54px">
     <span id="waterDayHint" class="hint">1st of each month</span>
@@ -404,8 +404,8 @@ input.water-bad { border-color: #b00020; background: #fff5f5; }
 var CFG = { tick:40, plow:5.905, sow:2.567, harv:2.289, crop:70,
             winterMult:0.2, walkSpd:195, cmIdx:100, simDays:365,
             pauseDrop:1.1, dropLoot:2.567, workTransitionDelay:0.2,
-            refuel:1, rewater:1, refuelFirstDay:0, waterDays:[1,8,17,22],
-            fps:60, gameSpeed:1 };
+            refuel:2, rewater:2, refuelFirstDay:0, waterDays:[1,8,17,22],
+            fps:60, gameSpeed:8 };
 // Live-game sowing is an area sweep: FUN_144dc5270 case 8 sets growth=0.01f on every
 // ploughed-unsown plant (progress==1.0, growth==0.0) within 222 cm of the worker
 // (distance^2 < 222^2, strict <). The hit notify lands 1.818 s into the 2.567 s
@@ -2336,7 +2336,7 @@ function restoreSetupSnapshot(setup, fit){
     setFieldVal('nFamilies', setup.families);
     try { refreshWaterDaysState(true); } catch (e) {}
     setFieldVal('fps', (setup.fps !== undefined && setup.fps !== null) ? setup.fps : 60);
-    setFieldVal('gameSpeed', (setup.gameSpeed !== undefined && setup.gameSpeed !== null) ? setup.gameSpeed : 1);
+    setFieldVal('gameSpeed', (setup.gameSpeed !== undefined && setup.gameSpeed !== null) ? setup.gameSpeed : 8);
     try { fixFpsFields(); updateFpsUI(); } catch (e) {}
     setFieldVal('yieldMod', setup.yieldMod);
     setFieldChecked('smallholding', setup.smallholding);
@@ -7411,7 +7411,7 @@ function logFilename(prefix, setup){
   var waterTok = String(setup.waterDays !== undefined && setup.waterDays !== null
     ? setup.waterDays : waterDaysLabel()).replace(/\s*,\s*/g, '-').replace(/\s+/g, '-');
   var fpsTok = '-FPS' + (setup.fps !== undefined && setup.fps !== null ? setup.fps : 60) +
-               '-GS' + (setup.gameSpeed !== undefined && setup.gameSpeed !== null ? setup.gameSpeed : 1);
+               '-GS' + (setup.gameSpeed !== undefined && setup.gameSpeed !== null ? setup.gameSpeed : 8);
   var settings = 'YM'+Math.round(setup.ym*100)+
                  '-RF'+setup.refuelFirst+'-'+setup.refuel+
                  '-RW'+waterTok+'-'+setup.rewater+fpsTok;
@@ -14608,9 +14608,9 @@ function fpsNormalizeValue(raw){
 }
 function fpsNormalizeGameSpeed(raw){
   var s = (raw === undefined || raw === null) ? '' : String(raw).trim();
-  if (s === '') return 1;
+  if (s === '') return 8;
   var n = Number(s);
-  if (!isFinite(n) || n <= 0) return 1;
+  if (!isFinite(n) || n <= 0) return 8;
   var best = FPS_ALLOWED_SPEEDS[0], bd = Infinity;
   for (var i = 0; i < FPS_ALLOWED_SPEEDS.length; i++){
     var a = FPS_ALLOWED_SPEEDS[i], d = Math.abs(a - n);

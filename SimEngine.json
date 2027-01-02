@@ -1,7 +1,7 @@
 {
-  "id": "E-379ad80a",
+  "id": "E-097a65a0",
   "idRecipe": "fnv1a32 over UTF-8 of the compact JSON of {constants, engineVersion} with keys sorted (numeric keys in numeric order)",
-  "engineVersion": "v16.6.0",
+  "engineVersion": "v17.1.0",
   "constants": {
     "adv2aCols": 0.75,
     "advB": 100,
@@ -12,6 +12,7 @@
     "extGateIters": 60,
     "extGateStart": 200,
     "extGateStep": 30,
+    "fpsEpsFrames": 0.02,
     "goldenLeg": 4,
     "growthStart": 0.01,
     "gutH": 4,
@@ -47,6 +48,7 @@
       "98": 3,
       "126": 2.5
     },
-    "waterDaysByFamily": [1, 8, 17, 22]
+    "waterDaysByFamily": [1, 8, 17, 22],
+    "workTransitionMaxGameSpeed": 8
   }
 }

@@ -27,6 +27,10 @@
   .badge { font-size: 10px; background: #7a4a00; color: #fff; border-radius: 3px; padding: 1px 5px; vertical-align: middle; letter-spacing: .3px; }
   .badge.derived { background: #4a4a4a; }
   .hint { color: #888; font-size: 12px; }
+  .pill-flavor { font-weight: normal; margin-left: 6px; }
+  #burgagePlot[open] > summary .pill-flavor,
+  #timeTravelPill[open] > summary .pill-flavor,
+  details.consider[open] > summary .pill-flavor { display: block; margin: 4px 0 8px 0; }
 /* Anything with a `title` gets a dotted underline so it reads as hoverable. */
 .tip { cursor: help; text-decoration: underline dotted #b6c0cc; text-underline-offset: 2px; }
 /* Disabled chore controls stay editable; only their labels/fields are greyed. */
@@ -111,10 +115,10 @@ input.water-bad { border-color: #b00020; background: #fff5f5; }
 </head>
 <body>
 <h1 id="mainTitle">ManorLordsTheoryCraft Veggie Backyard Simulator</h1>
-<div id="mainByline">by <a href="https://manorlordstheorycraft.github.io/MLTC-Home-Page/" target="_blank" rel="noopener">ManorLordsTheoryCraft</a> 31 Dec 2026</div>
+<div id="mainByline">by <a href="https://manorlordstheorycraft.github.io/MLTC-Home-Page/" target="_blank" rel="noopener">ManorLordsTheoryCraft</a> 2 Jan 2027</div>
 
 <details class="consider">
-  <summary>Simulation considerations</summary>
+  <summary><span id="simConsiderTitle">Simulation considerations</span><span class="hint pill-flavor" id="simConsiderFlavor"></span></summary>
   <div class="cbody">
     <div id="simNotesStatus" class="hint" style="display:none;margin-bottom:6px"></div>
     <div id="simNotesBody"></div>
@@ -122,11 +126,10 @@ input.water-bad { border-color: #b00020; background: #fff5f5; }
 </details>
 
 <details class="consider">
-  <summary>Key game variables</summary>
-  <div class="cbody">
-    <div class="hint" style="margin-bottom:6px">Accurate for 0.8.126. These were thoroughly researched.
+  <summary>Key game variables <span class="hint pill-flavor">Accurate for 0.8.126. These were thoroughly researched.
     Don't change anything here unless you strongly suspect something is off in a more recent patch,
-    or if you are curious about how these variables would change output.</div>
+    or if you are curious about how these variables would change output.</span></summary>
+  <div class="cbody">
     <div id="kgvStatus" class="hint" style="display:none;margin-bottom:6px"></div>
     <div id="engineStatus" class="hint" style="display:none;margin-bottom:6px"></div>
     <div class="toolbar">
@@ -144,7 +147,7 @@ input.water-bad { border-color: #b00020; background: #fff5f5; }
       <label for="harv" style="margin-left:14px">Harvest (s)</label>
       <input class="dm" id="harv" type="number" value="2.289" min="0.001" step="0.001" style="width:76px">
 
-      <label for="workTransitionDelay" class="tip" style="margin-left:14px" title="How long a worker waits after finishing a work animation before the next work animation can start. Usually only affects Sow after Plow and Plow after Harvest at the same spot; walking or waiting absorbs the transition.">Work Transition Delay (s)</label>
+      <label for="workTransitionDelay" class="tip" style="margin-left:14px" title="How long a worker waits after finishing a work animation before the next work animation can start. Usually only affects Sow after Plow and Plow after Harvest at the same spot; walking or waiting absorbs the transition. Disabled when Game speed is above 8x.">Work Transition Delay (s)</label>
       <input class="dm" id="workTransitionDelay" type="number" value="0.200" min="0" step="0.001" style="width:76px">
 
       <label for="pauseDrop" class="tip" style="margin-left:14px" title="How long a worker will pause at the shed after arriving, before triggering the drop loot animation.">Pause to Drop Loot (s)</label>
@@ -264,6 +267,14 @@ input.water-bad { border-color: #b00020; background: #fff5f5; }
     <label for="capUnit" style="margin-left:14px">Sim length</label>
     <select id="capUnit" style="font-size:13px"><option value="y" selected>years</option><option value="d">days</option></select>
     <input id="capT" type="number" min="1" max="20000" step="1" value="7" style="width:76px">
+    <label for="gameSpeed" style="margin-left:14px">Game speed (&times;)</label>
+    <select id="gameSpeed" style="font-size:13px;width:54px">
+      <option value="1" selected>1</option><option value="4">4</option><option value="8">8</option><option value="12">12</option>
+    </select>
+    <label for="fps" style="margin-left:10px"
+      title="Frames per second of the session being modelled. Frame quantization compensation is always applied using this FPS and Game speed. Measured live: 30 fps unfocused (old capture), ~196 fps focused; another session measured 120 fps unfocused.">FPS</label>
+    <input id="fps" type="number" value="60" min="1" max="1000" step="1" style="width:58px">
+    <span id="gameSpeedErrorHint" class="hint" style="margin-left:10px">Frame quantization error for a Walk-Plough-Sow chain: +0.3%. This is time lost per action.</span>
   </div>
   <div class="toolbar">
     <label for="refuelFirstDay" title="Day month on which the first fueling is requested. Actual delivery day-of-month sets the next refueling day in the following month (clamped to the month length). Set to 0 to disable refueling tasks.">Refuel First Day</label>
@@ -282,8 +293,7 @@ input.water-bad { border-color: #b00020; background: #fff5f5; }
 </div>
 
 <details class="wrap" id="burgagePlot">
-  <summary style="font-size:14px;font-weight:bold;cursor:pointer">Burgage Plot Visualizer</summary>
-  <div class="hint" style="margin:4px 0 8px">See the spatial visualization of the burgage plot as defined in Simulation Settings. Keep this closed to improve app performance.</div>
+  <summary style="font-size:14px;font-weight:bold;cursor:pointer">Burgage Plot Visualizer <span class="hint pill-flavor">See the spatial visualization of the burgage plot as defined in Simulation Settings. Keep this closed to improve app performance.</span></summary>
   <div id="gridCaption" style="font-size:11px;color:#666;margin-top:4px"><span id="gridPreview" style="display:none;color:#b00;font-weight:bold">Preview shape. Simulation will run on mouse release.</span></div>
   <div id="plotDetails" class="hint" style="margin-top:4px;display:none"></div>
   <div style="display:flex;flex-direction:column;gap:12px;margin-top:4px">
@@ -322,8 +332,7 @@ input.water-bad { border-color: #b00020; background: #fff5f5; }
 </details>
 
 <details class="wrap ttpill" id="timeTravelPill">
-  <summary>Time Travel</summary>
-  <div class="hint" style="margin:4px 0 8px">See temporal visualization (Gantt chart) of each worker and plant spot. Keep this closed to improve app performance.</div>
+  <summary>Time Travel <span class="hint pill-flavor">See temporal visualization (Gantt chart) of each worker and plant spot. Keep this closed to improve app performance.</span></summary>
   <div class="wrap inFloat" id="timeSec">
     <div id="timeBody" style="position:relative">
     <div class="toolbar" style="justify-content:space-between">
@@ -395,13 +404,39 @@ input.water-bad { border-color: #b00020; background: #fff5f5; }
 var CFG = { tick:40, plow:5.905, sow:2.567, harv:2.289, crop:70,
             winterMult:0.2, walkSpd:195, cmIdx:100, simDays:365,
             pauseDrop:1.1, dropLoot:2.567, workTransitionDelay:0.2,
-            refuel:1, rewater:1, refuelFirstDay:0, waterDays:[1,8,17,22] };
+            refuel:1, rewater:1, refuelFirstDay:0, waterDays:[1,8,17,22],
+            fps:60, gameSpeed:1 };
 // Live-game sowing is an area sweep: FUN_144dc5270 case 8 sets growth=0.01f on every
 // ploughed-unsown plant (progress==1.0, growth==0.0) within 222 cm of the worker
 // (distance^2 < 222^2, strict <). The hit notify lands 1.818 s into the 2.567 s
 // putdown-bucket clip. These are engine constants.
 var SOW_AOE_R2 = 49284;      // 222 cm squared
 var SOW_HIT_SEC = 1.818;     // putdown-bucket hit inside CFG.sow=2.567
+// Frame Quantization Compensation (always on): worker updates quantize to whole frames.
+// frameStep = gameSpeed / fps (game-seconds per frame); work clips round up with a
+// small tolerance (FPS_EPS_FRAMES) so decimal clip constants do not add a stray frame.
+// Game speed and FPS are always-on epoch settings (defaults 1x and 60 fps).
+var FPS_EPS_FRAMES = 0.02;   // tolerance in frame units for decimal clip constants
+// The live game disables the work transition delay above 8x game speed (only 12x among
+// selectable speeds 1/4/8/12). Engine constant mirrored in SimEngine.json.
+var WORK_TRANSITION_MAX_GAME_SPEED = 8;
+function workTransitionDelayEff(){
+  return (CFG.gameSpeed > WORK_TRANSITION_MAX_GAME_SPEED) ? 0 : CFG.workTransitionDelay;
+}
+function fpsFrameStep(){
+  return CFG.gameSpeed / Math.max(1, CFG.fps);
+}
+function fpsQuantWork(dur){
+  var fs = fpsFrameStep();
+  if (!(fs > 0)) return dur;
+  return Math.ceil(dur / fs - FPS_EPS_FRAMES) * fs;
+}
+function fpsQuantWalk(cm){
+  var base = cm / CFG.walkSpd;
+  var fs = fpsFrameStep();
+  if (!(fs > 0) || !(cm > 1e-9)) return base;
+  return (Math.ceil(base / fs - 1e-9) + 1) * fs;
+}
 // Calendar: each year is 365 days. Days 275-365 (01 Dec-28 Feb, 0-based day
 // index 275..364) are WINTER: no new fieldwork is started, but a task that started
 // before winter runs to completion into it, and growth keeps running, so crops sown
@@ -1039,6 +1074,13 @@ function simulate(){
   // avail <= lim starts at the SAME moment, so the highest usable priority class wins
   // first and distance only breaks ties inside that class. A bucket ring at Chebyshev
   // distance k is at least (k-1)*ADV_B away, which makes the early exit exact.
+  //
+  // The distance search is lazy: the heap tops alone determine a worker's candidate
+  // start and priority (a live entry <= lim guarantees at least one matching spot).
+  // Distance is only consulted by better() when two workers tie on start AND priority,
+  // and the exact target is re-selected by exactTargetAt() at dispatch anyway. So most
+  // loop iterations (including every event-only pass and every non-tied dispatch) skip
+  // the ring scan entirely; scanFastDist computes it on demand for actual ties.
   function pickFastAdv(wi){
     var wk = workers[wi];
     if (wk.freeAt > cap) return null;
@@ -1057,6 +1099,14 @@ function simulate(){
     else if (a2 && a2[0] <= lim) cls = 2;
     else if (a3 && a3[0] <= lim) cls = 3;
     if (!cls) return null;
+    return {spot:-1, type:(cls===1?'harvest':cls===2?'sow':'plow'),
+            start:st, pri:cls, dist:NaN,
+            _wk:wk, _lim:lim, _cls:cls, _scan:true, _scanned:false};
+  }
+  function scanFastDist(cand){
+    if (!cand._scan || cand._scanned) return;
+    cand._scanned = true;
+    var cls = cand._cls, lim = cand._lim, wk = cand._wk;
     var wx = wk.x, wy = wk.y;
     var wcx = Math.floor(wx / ADV_B), wcy = Math.floor(wy / ADV_B);
     var bestI = -1, bestD2 = Infinity;
@@ -1085,10 +1135,11 @@ function simulate(){
       for (var gx=x0; gx<=x1; gx++){ scan(gx, y0); scan(gx, y1); }
       for (var gy=y0+1; gy<y1; gy++){ scan(x0, gy); scan(x1, gy); }
     }
-    if (bestI < 0) return null;
+    if (bestI < 0){ cand._scan = false; cand.spot = -1; cand.dist = Infinity; return; }
     __p.dists++;
-    return {spot:bestI, type:(cls===1?'harvest':cls===2?'sow':'plow'),
-            start:st, pri:cls, dist:Math.sqrt(bestD2)};
+    cand.spot = bestI;
+    cand.dist = Math.sqrt(bestD2);
+    cand._scan = false;
   }
   // Exact game target selection at the chosen dispatch start S, after all releases
   // up to S have been applied to the claimable array. Sow (veg) = first ploughed
@@ -1274,7 +1325,7 @@ function simulate(){
         var dest = workerHome;                   // house node
         var cmC = distCm(wk.pos, dest);
         // Not offered when the round trip cannot finish inside the run.
-        if (rs + cmC / CFG.walkSpd + holdSecs*CFG.tick > cap) return null;
+        if (rs + fpsQuantWalk(cmC) + holdSecs*CFG.tick > cap) return null;
         return {spot:-1, type:kind, start:rs,
                 pri:(kind === 'chore' ? -2 : -1),
                 dist:nodeDistCm(wk.pos, dest),
@@ -1294,10 +1345,14 @@ function simulate(){
       var ghStart = wk.freeAt + HOME_IDLE_TICKS * CFG.tick;
       if (ghStart <= cap && (!lc || ghStart < lc.start - 1e-9)){
         var ghCm = distCm(wk.pos, workerHome);
-        var ghEnd = ghStart + ghCm / CFG.walkSpd + HOME_REST_SEC;
+        var ghEnd = ghStart + fpsQuantWalk(ghCm) + HOME_REST_SEC;
         if (ghEnd <= cap)
           lc = {spot:-1, type:'gohome', start:ghStart, pri:9, dist:0,
                 cm:ghCm, dest:workerHome};
+      }
+      if (lc && best && Math.abs(lc.start - best.start) <= 1e-9 && lc.pri === best.pri){
+        if (lc._scan) scanFastDist(lc);
+        if (best._scan) scanFastDist(best);
       }
       if (lc && better(lc, best)){ best = lc; best.w = wi; }
     }
@@ -1341,7 +1396,7 @@ function simulate(){
     if (best.type === 'gohome'){
       // Go Home: the walk is uncancellable, then the 10 s Resting at Home block
       // blocks every task assignment (including chores). Both phases count as Idle.
-      var homeWalkEnd = best.start + best.cm / CFG.walkSpd;
+      var homeWalkEnd = best.start + fpsQuantWalk(best.cm);
       var homeRestEnd = homeWalkEnd + HOME_REST_SEC;
       if (homeRestEnd > cap){ W.freeAt = Infinity; continue; }
       if (best.cm > 1e-9)
@@ -1360,7 +1415,7 @@ function simulate(){
       // The dwell is NOT clipped by winter: this is a house chore, not fieldwork.
       // Refuel requests follow actual delivery completion days; water follows fixed
       // plot water-consumption days. Both trip durations ride on best.hold.
-      var chWalkEnd = best.start + best.cm / CFG.walkSpd;
+      var chWalkEnd = best.start + fpsQuantWalk(best.cm);
       var chEnd = chWalkEnd + best.hold*CFG.tick;
       if (chWalkEnd > best.start + 1e-9)
         actions.push({w:best.w, type:'walk', start:best.start, end:chWalkEnd, spot:0, cm:best.cm,
@@ -1385,16 +1440,17 @@ function simulate(){
     if (exSpot < 0){ W.freeAt = Infinity; continue; }
     best.spot = exSpot;
     var cm = distCm(W.pos, best.spot);
-    var walkEnd = best.start + cm / CFG.walkSpd;
+    var walkEnd = best.start + fpsQuantWalk(cm);
     if (walkEnd > cap){ W.freeAt = Infinity; continue; }
     var clipDur = (best.type==='harvest') ? CFG.harv : (best.type==='sow' ? CFG.sow : CFG.plow);
     // Work-action transition (plough/sow/harvest): the delay starts when the
     // previous work action ends and runs concurrently with any walking/waiting.
     // Only the part still unelapsed when this work animation starts is added.
+    // Above 8x game speed the game disables the transition delay entirely.
     var gap = (W.lastWorkEnd === null || W.lastWorkEnd === undefined)
       ? Infinity : (walkEnd - W.lastWorkEnd);
-    var extra = Math.max(0, CFG.workTransitionDelay - gap);
-    var dur = clipDur + extra;
+    var extra = Math.max(0, workTransitionDelayEff() - gap);
+    var dur = fpsQuantWork(clipDur + extra);
     var fin = walkEnd + dur;
     if (fin > cap){ W.freeAt = Infinity; continue; }
     // Reserve the chosen plant index at dispatch; the game appends it back to the
@@ -1421,7 +1477,7 @@ function simulate(){
       // the shed plus Drop Loot seconds, so the pause is never seen as idle.
       if (goldenMask && goldenMask[best.spot]){
         var cmShed = distCm(best.spot, -1);
-        var shedEnd = fin + cmShed / CFG.walkSpd;
+        var shedEnd = fin + fpsQuantWalk(cmShed);
         // No reservation from a distance: the worker joins the shed queue when he
         // actually arrives (shedEnd). shedFreeAt is advanced only when an arrival is
         // served, so a worker still walking cannot hold the shed ahead of someone who
@@ -1429,7 +1485,7 @@ function simulate(){
         // shedResolve(); the wait before it is the separate 'clog' action.
         if (shedEnd <= cap){
           shedPush({w:best.w, at:shedEnd, fin:fin, spot:best.spot, cm:cmShed,
-                    drop:Math.max(0, CFG.pauseDrop) + CFG.dropLoot});
+                    drop:Math.max(0, CFG.pauseDrop) + fpsQuantWork(CFG.dropLoot)});
         }
         shedDoneAt = Infinity;   // busy until the queue resolves this drop
       }
@@ -2082,6 +2138,7 @@ function limitSig(squareOn){
            CFG_YM, CFG.refuel, CFG.refuelFirstDay, CFG.rewater, currentWaterDays().join(','),
            CROP_BASEYIELD[CFG.crop], CROP_DAILYGROWTH[CFG.crop], CROP_SEEDCOST[CFG.crop], SMALL_ADD,
            CFG.plow, CFG.sow, CFG.harv, CFG.dropLoot, CFG.pauseDrop, CFG.workTransitionDelay,
+           CFG.fps, CFG.gameSpeed,
            CFG.walkSpd, CFG.cmIdx, CFG.tick, limitPlotKey()];
   return p.join('|');
 }
@@ -2100,6 +2157,7 @@ function sizeFundSig(){
            CFG.simDays, CFG.refuel, CFG.refuelFirstDay, CFG.rewater, currentWaterDays().join(','),
            CROP_BASEYIELD[CFG.crop], CROP_DAILYGROWTH[CFG.crop], CROP_SEEDCOST[CFG.crop], SMALL_ADD,
            CFG.plow, CFG.sow, CFG.harv, CFG.dropLoot, CFG.pauseDrop, CFG.workTransitionDelay,
+           CFG.fps, CFG.gameSpeed,
            CFG.walkSpd, CFG.cmIdx, CFG.tick, sizeBaseYM(), limitPlotKey()];
   return p.join('|');
 }
@@ -2126,7 +2184,8 @@ function modelEpochSig(){
            CFG.walkSpd, CFG.cmIdx, CFG.tick,
            CROP_BASEYIELD[70], CROP_BASEYIELD[98], CROP_BASEYIELD[126],
            CROP_SEEDCOST[70], CROP_SEEDCOST[98], CROP_SEEDCOST[126],
-           CROP_DAILYGROWTH[70], CROP_DAILYGROWTH[98], CROP_DAILYGROWTH[126]];
+           CROP_DAILYGROWTH[70], CROP_DAILYGROWTH[98], CROP_DAILYGROWTH[126],
+           CFG.fps, CFG.gameSpeed];
   return p.join('|');
 }
 function plotSubEpochKey(){
@@ -2188,6 +2247,7 @@ function captureSetupSnapshot(){
     capUnit:setupFieldVal('capUnit'), capT:setupFieldVal('capT'), simDays:CFG.simDays,
     refuelDays:setupFieldVal('refuelDays'), refuelFirstDay:setupFieldVal('refuelFirstDay'),
     rewaterDays:setupFieldVal('rewaterDays'), waterDays:currentWaterDays().join(','),
+    fps:setupFieldVal('fps'), gameSpeed:setupFieldVal('gameSpeed'),
     tick:setupFieldVal('tick'), plow:setupFieldVal('plow'), sow:setupFieldVal('sow'),
     harv:setupFieldVal('harv'), pauseDrop:setupFieldVal('pauseDrop'),
     dropLoot:setupFieldVal('dropLoot'), workTransitionDelay:setupFieldVal('workTransitionDelay'),
@@ -2275,6 +2335,9 @@ function restoreSetupSnapshot(setup, fit){
     setFieldChecked('makeSquare', setup.makeSquare);
     setFieldVal('nFamilies', setup.families);
     try { refreshWaterDaysState(true); } catch (e) {}
+    setFieldVal('fps', (setup.fps !== undefined && setup.fps !== null) ? setup.fps : 60);
+    setFieldVal('gameSpeed', (setup.gameSpeed !== undefined && setup.gameSpeed !== null) ? setup.gameSpeed : 1);
+    try { fixFpsFields(); updateFpsUI(); } catch (e) {}
     setFieldVal('yieldMod', setup.yieldMod);
     setFieldChecked('smallholding', setup.smallholding);
     setFieldVal('plotModeSel', setup.plotMode);
@@ -2626,7 +2689,8 @@ var EPOCH_FIELD_LABELS = [
   'Walk speed (cm/s)', 'Plant Separation (cm)', 'Day Tick Duration (s)',
   'BaseYieldPer100Plants:Beetroots', 'BaseYieldPer100Plants:Carrots', 'BaseYieldPer100Plants:Cabbages',
   'SeedCost (RW):Beetroots', 'SeedCost (RW):Carrots', 'SeedCost (RW):Cabbages',
-  'BaseDailyGrowthRate:Beetroots', 'BaseDailyGrowthRate:Carrots', 'BaseDailyGrowthRate:Cabbages'
+  'BaseDailyGrowthRate:Beetroots', 'BaseDailyGrowthRate:Carrots', 'BaseDailyGrowthRate:Cabbages',
+  'FPS', 'Game speed (x)'
 ];
 function epochFieldVal(idx, raw){
   if (idx === 2) return raw === 'adv' ? 'Advanced' : raw;
@@ -2688,7 +2752,7 @@ var EPOCH_INPUT_IDS = {
   21:'baseYieldBeetroots', 22:'baseYieldCarrots', 23:'baseYieldCabbages',
   24:'seedCostBeetroots', 25:'seedCostCarrots', 26:'seedCostCabbages',
   27:'baseDailyGrowthRateBeetroots', 28:'baseDailyGrowthRateCarrots',
-  29:'baseDailyGrowthRateCabbages'
+  29:'baseDailyGrowthRateCabbages', 30:'fps', 31:'gameSpeed'
 };
 function epochCountClickAttrs(ep){
   return 'data-epoch="' + epochHtmlEsc(ep) + '" role="button" tabindex="0" ' +
@@ -2736,6 +2800,7 @@ function applyEpochSettingsToUI(epochStr){
       changed = true;
     }
   }
+  try { fixFpsFields(); updateFpsUI(); } catch (e) {}
   if (tgtP[9] !== curP[9]){
     var wdEpoch = parseWaterDaysText(tgtP[9], 4);
     CFG.waterDays = wdEpoch.days.slice(0, 4);
@@ -4472,6 +4537,16 @@ var PLOT_PRESET_FALLBACK = [
   { name: 'Tacticat BFD (+400%)',            c: [[0,0,0],[6900,0,0],[4600,-4600,0],[2300,-4600,0]], frac: 0.5 }
 ];
 var PLOT_PRESET_HEADER_10 = PLOT_PRESET_HEADER.concat(['frac']);
+// Optional preset columns after the base 9 (case-insensitive). Frac is the legacy
+// 10th column; the four chore columns carry the settings applied with the preset.
+// Absent/blank cells mean "not specified" and leave the current UI setting alone.
+var PLOT_PRESET_OPT_COLS = {
+  frac:'frac',
+  refuelfirstday:'refuelFirstDay',
+  fueltripdays:'refuelDays',
+  watertripdays:'rewaterDays',
+  waterconsumptiondays:'waterDays'
+};
 var PLOT_PRESETS = PLOT_PRESET_FALLBACK;      // current list; the fetched one replaces it
 var PLOT_PRESET_WARN = '';                    // last warning text, for syncPlotUI visibility
 
@@ -4482,6 +4557,33 @@ function plotPresetFrac(p){
   if (!p || p.frac === undefined || p.frac === null || p.frac === '') return 0.5;
   var f = Number(p.frac);
   return isFinite(f) ? Math.max(0, Math.min(1, f)) : 0.5;
+}
+// Apply only the optional chore settings present on the preset. Missing/blank
+// cells leave the current controls and CFG values untouched (old presets keep
+// their shape-only behaviour).
+function applyPresetOptionalSettings(pr){
+  if (!pr) return false;
+  var changed = false;
+  function setVal(id, val){
+    if (val === undefined || val === null) return;
+    var el = document.getElementById(id);
+    if (el) el.value = String(val);
+    changed = true;
+  }
+  setVal('refuelFirstDay', pr.refuelFirstDay);
+  setVal('refuelDays', pr.refuelDays);
+  setVal('rewaterDays', pr.rewaterDays);
+  if (pr.waterDays !== undefined && pr.waterDays !== null){
+    CFG.waterDays = pr.waterDays.slice(0, 4);
+    var wdEl = document.getElementById('waterDays');
+    if (wdEl) wdEl.value = waterDaysForFamilies(waterDaysFieldCount()).join(',');
+    try { refreshWaterDaysState(true); } catch (e){}
+    changed = true;
+  }
+  if (changed){
+    try { syncChoreFields(); } catch (e){}
+  }
+  return changed;
 }
 function plotPresetCsvSplit(line){
   var out = [], cur = '', q = false;
@@ -4524,6 +4626,20 @@ function plotPresetModifier(corners){
 // Reject-don't-guess: a row that cannot be plotted is dropped and reported. A name that
 // disagrees with the shape is only a warning (MLBP does the same) because the shape is
 // still usable. Rows keep the file's order.
+function parsePresetWaterDays(raw){
+  var s = String(raw === undefined || raw === null ? '' : raw).trim();
+  if (!s) return null;
+  var parts = s.split(/[\s,;\/]+/).filter(function(x){ return x !== ''; });
+  if (parts.length < 1 || parts.length > 4) return null;
+  var out = [];
+  for (var i=0;i<parts.length;i++){
+    var v = Number(parts[i]);
+    if (!isFinite(v) || Math.floor(v) !== v || v < 1 || v > 28) return null;
+    out.push(v);
+  }
+  while (out.length < 4) out.push(WATER_DAYS_BY_FAMILY[out.length]);
+  return out;
+}
 function parsePlotPresetCsv(text){
   var B = (typeof BedsModel !== 'undefined') ? BedsModel : null;
   if (!B) return { presets: [], errors: ['the plot model is not loaded'] };
@@ -4536,18 +4652,35 @@ function parsePlotPresetCsv(text){
   }
   if (!rows.length) return { presets: [], errors: ['the file is empty'] };
   var head = rows.shift();
-  var got = head.f.map(function(s){ return s.trim().toLowerCase(); }).join(',');
-  var hasFrac = false;
-  if (got === PLOT_PRESET_HEADER.join(',')) hasFrac = false;
-  else if (got === PLOT_PRESET_HEADER_10.join(',')) hasFrac = true;
-  else return { presets: [], errors: ['header must be ' + PLOT_PRESET_HEADER.join(',') +
-      ' or ' + PLOT_PRESET_HEADER_10.join(',') + ' (found ' + head.f.join(',') + ')'] };
+  var headCols = head.f.map(function(s){ return s.trim().toLowerCase(); });
+  function headerErr(msg){
+    return { presets: [], errors: [msg || ('header must be ' + PLOT_PRESET_HEADER.join(',') +
+      ' with optional trailing columns Frac, RefuelFirstDay, FuelTripDays, WaterTripDays, ' +
+      'WaterConsumptionDays (found ' + head.f.join(',') + ')')] };
+  }
+  if (headCols.length < 9) return headerErr();
+  for (var hk=0; hk<9; hk++){
+    if (headCols[hk] !== PLOT_PRESET_HEADER[hk]) return headerErr();
+  }
+  var fracCol = -1;
+  var optCols = {refuelFirstDay:-1, refuelDays:-1, rewaterDays:-1, waterDays:-1};
+  for (var hc=9; hc<headCols.length; hc++){
+    var colName = headCols[hc];
+    var mapKey = PLOT_PRESET_OPT_COLS[colName];
+    if (!mapKey) return headerErr('unknown preset column "' + head.f[hc] + '" in header');
+    if (mapKey === 'frac'){
+      if (fracCol >= 0) return headerErr('duplicate Frac column in header');
+      fracCol = hc;
+    } else {
+      if (optCols[mapKey] !== -1) return headerErr('duplicate ' + head.f[hc] + ' column in header');
+      optCols[mapKey] = hc;
+    }
+  }
   var presets = [], seen = Object.create(null);
   for (i=0;i<rows.length;i++){
     var r = rows[i], f = r.f, tag = 'row ' + r.n + ': ';
-    if (hasFrac ? (f.length !== 9 && f.length !== 10) : f.length !== 9){
-      errors.push(tag + (hasFrac ? 'expected 9 or 10 fields, found ' : 'expected 9 fields, found ') +
-        f.length);
+    if (f.length < 9 || f.length > head.f.length){
+      errors.push(tag + 'expected 9..' + head.f.length + ' fields, found ' + f.length);
       continue;
     }
     var name = String(f[0]).trim();
@@ -4560,8 +4693,8 @@ function parsePlotPresetCsv(text){
     }
     if (bad){ errors.push(tag + bad + ' is not a number'); continue; }
     var frac = 0.5;
-    if (hasFrac && f.length === 10){
-      var fraw = String(f[9]).trim();
+    if (fracCol >= 0 && fracCol < f.length){
+      var fraw = String(f[fracCol]).trim();
       if (fraw !== ''){
         var fv = Number(fraw);
         if (!isFinite(fv) || fv < 0 || fv > 1){
@@ -4571,6 +4704,40 @@ function parsePlotPresetCsv(text){
         frac = fv;
       }
     }
+    function optCell(idx){ return (idx >= 0 && idx < f.length) ? String(f[idx]).trim() : ''; }
+    var opts = {}, optBad = null;
+    var rfRaw = optCell(optCols.refuelFirstDay);
+    if (rfRaw !== ''){
+      var rf = Number(rfRaw);
+      if (!isFinite(rf) || Math.floor(rf) !== rf || rf < 0 || rf > 31)
+        optBad = 'REFUELFIRSTDAY must be an integer in 0..31';
+      else opts.refuelFirstDay = rf;
+    }
+    if (!optBad){
+      var flRaw = optCell(optCols.refuelDays);
+      if (flRaw !== ''){
+        var fl = Number(flRaw);
+        if (!isFinite(fl) || fl < 0 || fl > 3650) optBad = 'FUELTRIPDAYS must be a number in 0..3650';
+        else opts.refuelDays = fl;
+      }
+    }
+    if (!optBad){
+      var wtRaw = optCell(optCols.rewaterDays);
+      if (wtRaw !== ''){
+        var wt = Number(wtRaw);
+        if (!isFinite(wt) || wt < 0 || wt > 3650) optBad = 'WATERTRIPDAYS must be a number in 0..3650';
+        else opts.rewaterDays = wt;
+      }
+    }
+    if (!optBad){
+      var wdRaw = optCell(optCols.waterDays);
+      if (wdRaw !== ''){
+        var wd = parsePresetWaterDays(wdRaw);
+        if (!wd) optBad = 'WATERCONSUMPTIONDAYS must be 1-4 integers in 1..28';
+        else opts.waterDays = wd;
+      }
+    }
+    if (optBad){ errors.push(tag + optBad); continue; }
     var c = [[nums[0],nums[1],0],[nums[2],nums[3],0],[nums[4],nums[5],0],[nums[6],nums[7],0]];
     if (!B.isSimpleQuad(c)){ errors.push(tag + name + ' - self-intersecting outline'); continue; }
     if (B.winding(c) >= 0){
@@ -4587,7 +4754,9 @@ function parsePlotPresetCsv(text){
       if (Math.abs(said - real) > 0.5)
         errors.push(tag + name + ' - name says +' + said + '% but the shape is +' + real + '%');
     }
-    presets.push({ name: name, c: c, frac: Math.round(frac * 1e9) / 1e9 });
+    var pr = { name: name, c: c, frac: Math.round(frac * 1e9) / 1e9 };
+    for (var ok in opts) if (Object.prototype.hasOwnProperty.call(opts, ok)) pr[ok] = opts[ok];
+    presets.push(pr);
   }
   if (!presets.length && !errors.length) errors.push('the file has no presets');
   return { presets: presets, errors: errors };
@@ -4661,7 +4830,16 @@ function loadPlotPresets(){
 window.__plotPresets = {
   parse: parsePlotPresetCsv,
   apply: function(text, notes){ applyPlotPresetList(parsePlotPresetCsv(text), notes || []); },
-  list: function(){ return PLOT_PRESETS.map(function(p){ return { name: p.name, c: p.c, frac: p.frac }; }); },
+  list: function(){
+    return PLOT_PRESETS.map(function(p){
+      var o = { name: p.name, c: p.c, frac: p.frac };
+      if (p.refuelFirstDay !== undefined) o.refuelFirstDay = p.refuelFirstDay;
+      if (p.refuelDays !== undefined) o.refuelDays = p.refuelDays;
+      if (p.rewaterDays !== undefined) o.rewaterDays = p.rewaterDays;
+      if (p.waterDays !== undefined) o.waterDays = p.waterDays.slice();
+      return o;
+    });
+  },
   url: PLOT_PRESET_URL
 };
 // Floors come from the MLBP build the user maintains (MIN_FRONTAGE_SQ = 2300 there).
@@ -4811,6 +4989,7 @@ function ensurePlotModel(force){
 // Copies the model into the worker-core globals. Returns false when the plot does not
 // build, in which case refresh() shows the reason and does NOT simulate.
 function applyPlotLayout(quiet){
+  try { cancelPeakSim(); } catch (e){}
   var m = ensurePlotModel(false);
   if (!m.ok) return false;
   N = m.plants.count;
@@ -4879,8 +5058,9 @@ function walkingPlotScore(m){
   var spacing = Math.max(1, CFG.cmIdx || 100);
   // Work-transition charging observed in the live game: 84% of sows and 8% of
   // plows pay the handoff delay (harvest never); expected cost per cycle 0.92*delay.
+  // Above 8x game speed the game disables the transition delay.
   var S = (CFG.plow + CFG.sow + CFG.harv) +
-          0.92 * CFG.workTransitionDelay +
+          0.92 * workTransitionDelayEff() +
           gfrac * (CFG.pauseDrop + CFG.dropLoot) +
           3 * spacing / walk +
           gfrac * (meanGold + mean50) / walk;
@@ -5302,6 +5482,7 @@ function plotSweepNotice(msg, bad, holdMs){
   document.title = TITLE_IDLE;
 }
 function startPlotSweep(){
+  try { cancelPeakSim(); } catch (e){}
   if (famRun){
     plotSweepNotice('Wait for the running sweep to finish.', true);
     return;
@@ -5576,7 +5757,7 @@ function finishPlotSweep(pts, limitV, capAtCeiling, sq, failure, t0, ceilingReas
   renderLimitNow();
   logSweepNow();
   // Completion line last, so the post-sweep refresh cannot replace it with Simulating....
-  showPlotAfterSweep();
+  showPlotAfterSweep(true);
   plotSweepNotice('Plot sweep complete \u00b7 ' + p.length + ' plots \u00b7 limit ' +
                   p[p.length-1].n + ' plants' +
                   (capAtCeiling ? ' \u00b7 build ceiling' : '') +
@@ -5589,14 +5770,15 @@ function simLabelNow(){
                   : Math.round(readNum('capT', 365, 1, 20000)) + '-day');
 }
 var suppressPillOnce = false;
-function showPlotAfterSweep(){
+function showPlotAfterSweep(offloadPeak){
   setBusy(false);
   skipStats = false;
   suppressPillOnce = true;      // the sweep's own completion line owns the pill
   // A batch renders its final yard in batchFinish; per-task renders would block the
   // dialog, log writes and the next task.
   if (BATCH) return;
-  refresh();
+  if (offloadPeak) refresh({offloadPeak:true});
+  else refresh();
   if (window.__profile){ window.__profile.sim = logSweepMs; paintProfilePill(); }
 }
 // ------------------------------------------------------- find the worker limit
@@ -5667,6 +5849,7 @@ function famSig(smallAdd){
   var p = ['fam', sq ? 'square' : 'fixed-rows', CFG.crop, CFG.winterMult, CFG.simDays,
            famBaseYM, CFG.refuel, CFG.refuelFirstDay, CFG.rewater, currentWaterDays().join(','),
            CFG.plow, CFG.sow, CFG.harv, CFG.dropLoot, CFG.pauseDrop, CFG.workTransitionDelay,
+           CFG.fps, CFG.gameSpeed,
            CFG.walkSpd, CFG.cmIdx, CFG.tick, CROP_BASEYIELD[CFG.crop],
            CROP_DAILYGROWTH[CFG.crop]];
   p.push('sa:' + famAdd);
@@ -5873,6 +6056,7 @@ function famBuildFromSize(smallAddIn){
 }
 async function startFamSweep(){
   if (famStarting) return;                        // log folder picker is open
+  try { cancelPeakSim(); } catch (e){}
   if (famRun){ stopFamSweep(true); return; }      // click again to stop
   if (plotSweepRun){
     plotSweepNotice('Wait for the running sweep to finish.', true);
@@ -6330,6 +6514,7 @@ function keepAliveTick(){
 // plain data and pure functions - stats() and limitSig() inside it touch the DOM, but a
 // worker never calls them. Setup is sent once per worker and each step is one number.
 var simPool = null, simPoolSize = 0, simPoolError = null, simLastNote = null;
+var PEAK_SIM = null, PEAK_SIM_SEQ = 0;
 var WC_BEGIN = '//==WORKER-CORE-BEGIN==', WC_END = '//==WORKER-CORE-END==';
 var WORKER_GLUE =
   'stats=function(){};'+  // simulate() ends by calling stats() to repaint the panel; in
@@ -6342,9 +6527,12 @@ var WORKER_GLUE =
   'N=d.n;NODE_X=d.plot.x;NODE_Y=d.plot.y;SHED_PT=d.plot.shed;HOUSE_PT=d.plot.house;'+
   'if(d.nw)NW=d.nw;if(d.fam)families=d.fam;if(d.ym!==undefined)CFG_YM=d.ym;'+
   'computeGolden();var t0=performance.now();simulate();'+
+  'if(d.fullSim!==undefined){self.postMessage({fullSim:d.fullSim,n:d.n,ms:performance.now()-t0,'+
+  'state:state,readyAt:readyAt,enterT:enterT,actions:actions,perSpot:perSpot,endT:endT,'+
+  'counters:counters,grownSec:grownSec,fillInfo:fillInfo,goldenMask:goldenMask});return;}'+
   'var pt=measureRun(aggregate());'+
   'self.postMessage({id:d.id,famId:d.famId,famTag:d.famTag,n:d.n,pt:pt,ms:performance.now()-t0});'+
-  '}catch(e){self.postMessage({id:d.id,famId:d.famId,famTag:d.famTag,n:d.n,err:String((e&&(e.stack||e.message))||e)});}};';
+  '}catch(e){self.postMessage({fullSim:(d&&d.fullSim),id:(d&&d.id),famId:(d&&d.famId),famTag:(d&&d.famTag),n:(d&&d.n),err:String((e&&(e.stack||e.message))||e)});}};';
 function workerCoreSource(){
   var el = document.getElementById('appscript');
   if (!el) return null;
@@ -6387,14 +6575,15 @@ function ensurePool(){
 // on the curve would be measured under different rules from the coarse points and from the
 // per-year panel. Re-sent every sweep; postMessage is ordered per worker, so each setup
 // lands ahead of the step messages that follow it.
-function sendSetup(){
-  if (!simPool || !simPool.length) return false;
+function sendSetup(only){
+  var list = only ? [only] : simPool;
+  if (!list || !list.length) return false;
   var setup = {CFG:CFG, CFG_YM:CFG_YM, baseYield:baseYield, cropName:cropName,
                cropColor:cropColor, families:families, NW:NW,
                CROP_BASEYIELD:CROP_BASEYIELD, CROP_NAME:CROP_NAME,
                CROP_DAILYGROWTH:CROP_DAILYGROWTH};
-  for (var j=0; j<simPool.length; j++){
-    try { simPool[j].postMessage({setup:setup}); }
+  for (var j=0; j<list.length; j++){
+    try { list[j].postMessage({setup:setup}); }
     catch (e){ simLastNote = 'worker setup failed: '+((e && e.message) || e); return false; }
   }
   return true;
@@ -6405,6 +6594,7 @@ function simWorkerMessage(ev){
     if (famRun && famRun.mode === 'par' && !w.__busy) famPump(famRun, w);
     else if (plotSweepJobs && !w.__busy) plotPump(w);
     return; }
+  if (d.fullSim !== undefined){ peakWorkerDone(w, d); return; }
   // Crew-sweep results are keyed by famId and stamped with the sweep's tag. A result that
   // lands after Stop, or during a later sweep, still owns its worker: release it, drop the
   // reading and let any active sweep use the freed worker. A stale result must NOT free a
@@ -6431,9 +6621,10 @@ function simWorkerMessage(ev){
 function simWorkerError(e){
   var wErr = this;
   var held = wErr && wErr.__plotJob;
+  var heldFull = wErr && wErr.__fullJob;
   if (wErr && wErr.__busy !== undefined){
     wErr.__busy = false; wErr.__ready = false; wErr.__plotJob = null;
-    wErr.__famJob = null; wErr.__famTag = null;
+    wErr.__famJob = null; wErr.__famTag = null; wErr.__fullJob = null;
   }
   simPoolError = 'worker failed: '+((e && e.message) || e);
   simLastNote = simPoolError;
@@ -6444,7 +6635,176 @@ function simWorkerError(e){
     if (!poolHasReady()) plotAbandonToSerial(plotSweepJobs, simPoolError);
     else plotPoolCheck(plotSweepJobs);
   }
+  if (heldFull) peakWorkerFailed(wErr, heldFull);
   if (famRun && famRun.mode === 'par'){ famFallBackSeq(famRun, simPoolError); return; }
+}
+// ---------------------------------------------------------------- async peak-yard sim
+// After a Find Size Limits sweep the page needs one full simulation of the parked peak
+// plot for stats/timelines. Run it on an idle pool worker instead of blocking the page
+// thread; the FSL chart stays live while it runs. Any interaction that changes the yard,
+// previews another point, or starts another sweep cancels the pending result by token.
+function peakStillValid(P){
+  if (!P || P.cancelled || PEAK_SIM !== P || LIMIT_PREVIEW) return false;
+  if (!N || !NODE_X || N !== P.n || NW !== P.nw || families !== P.families ||
+      CFG_YM !== P.ym || CFG.crop !== P.crop) return false;
+  try {
+    if (modelEpochSig() !== P.epoch) return false;
+    if (limitSig() !== P.limitSig) return false;
+    if (plotSig() !== P.plotSig) return false;
+  } catch (e){ return false; }
+  return true;
+}
+function cancelPeakSim(){
+  var P = PEAK_SIM;
+  if (!P) return;
+  if (P.timer){ clearTimeout(P.timer); P.timer = null; }
+  P.cancelled = true;
+  if (P.pillShown){
+    P.pillShown = false;
+    try { showProgress(false); } catch (e){}
+  }
+  if (PEAK_SIM === P) PEAK_SIM = null;
+}
+function startPeakWorkerSim(){
+  if (LIMIT_PREVIEW || !N || !NODE_X || !NODE_Y) return false;
+  if (!simPool){ try { ensurePool(); } catch (e){} }
+  var w = null;
+  if (simPool){
+    for (var i=0; i<simPool.length; i++){
+      var q = simPool[i];
+      if (q && q.__ready && !q.__busy){ w = q; break; }
+    }
+  }
+  if (!w) return false;
+  var id = ++PEAK_SIM_SEQ;
+  var P = {id:id, worker:w, n:N, nw:NW, families:families, ym:CFG_YM, crop:CFG.crop,
+           epoch:modelEpochSig(), limitSig:limitSig(), plotSig:plotSig(),
+           t0:performance.now(), cancelled:false, pillShown:false, timer:null};
+  PEAK_SIM = P;
+  w.__busy = true;
+  w.__fullJob = {id:id};
+  if (!sendSetup(w)){
+    w.__busy = false; w.__fullJob = null; PEAK_SIM = null; return false;
+  }
+  try {
+    w.postMessage({fullSim:id, n:N,
+                   plot:{x:NODE_X, y:NODE_Y,
+                         shed:{x:SHED_PT.x, y:SHED_PT.y},
+                         house:{x:HOUSE_PT.x, y:HOUSE_PT.y}},
+                   nw:NW, fam:families, ym:CFG_YM});
+  } catch (e){
+    w.__busy = false; w.__fullJob = null; PEAK_SIM = null; return false;
+  }
+  // The sweep completion notice owns the pill for its 2.2 s hold; if the peak worker is
+  // still running after that, show a spinner so the wait is visible.
+  P.timer = setTimeout(function(){
+    P.timer = null;
+    if (PEAK_SIM === P && !P.cancelled && !P.pillShown){
+      P.pillShown = true;
+      try { showProgress(true, 'Simulating peak plot\u2026'); } catch (e){}
+    }
+  }, 2300);
+  return true;
+}
+function applyPeakWorkerResult(P, d){
+  state = d.state; readyAt = d.readyAt; enterT = d.enterT;
+  actions = d.actions; perSpot = d.perSpot; endT = d.endT;
+  counters = d.counters; grownSec = d.grownSec; fillInfo = d.fillInfo;
+  if (d.goldenMask) goldenMask = d.goldenMask;
+  skipStats = false;
+  var simMs = (typeof d.ms === 'number' && isFinite(d.ms) && d.ms >= 0) ? d.ms : 0;
+  var t1 = performance.now();
+  stats();
+  var t2 = performance.now();
+  renderAll();
+  var t3 = performance.now();
+  syncView();
+  var t4 = performance.now();
+  window.__profile = {sim: simMs, renderAll: t2 - t1, syncView: t4 - t3,
+                      grid: (window.__rt || {}).grid || 0,
+                      workerG: (window.__rt || {}).worker || 0,
+                      plantG: (window.__rt || {}).plant || 0};
+  paintProfilePill();
+  var pb = document.getElementById('profileBody');
+  if (pb){
+    var sp = window.__simProfiling || {decisions:0, cands:0, dists:0, betters:0};
+    pb.innerHTML =
+      '<table class="kv" style="font-size:12px">'+
+      '<tr><td>actions logged</td><td>' + actions.length + '</td></tr>'+
+      '<tr><td>sim time</td><td>' + window.__profile.sim.toFixed(0) + 'ms</td></tr>'+
+      '<tr><td>renderAll</td><td>' + window.__profile.renderAll.toFixed(0) + 'ms</td></tr>'+
+      '<tr><td>&nbsp;&nbsp;grid</td><td>' + window.__profile.grid.toFixed(0) + 'ms</td></tr>'+
+      '<tr><td>&nbsp;&nbsp;workerGantt</td><td>' + window.__profile.workerG.toFixed(0) + 'ms</td></tr>'+
+      '<tr><td>&nbsp;&nbsp;plantGantt</td><td>' + window.__profile.plantG.toFixed(0) + 'ms</td></tr>'+
+      '<tr><td>syncView</td><td>' + window.__profile.syncView.toFixed(0) + 'ms</td></tr>'+
+      '</table>';
+  }
+  lastSimMs = simMs + (t2 - t1) + (t4 - t3);
+}
+function peakFallbackMain(P){
+  if (!P) return;
+  if (P.timer){ clearTimeout(P.timer); P.timer = null; }
+  if (P.pillShown){
+    P.pillShown = false;
+    try { showProgress(false); } catch (e){}
+  }
+  P.cancelled = true;
+  if (PEAK_SIM === P) PEAK_SIM = null;
+  if (!N || N !== P.n || NW !== P.nw || families !== P.families ||
+      CFG_YM !== P.ym || CFG.crop !== P.crop) return;
+  try {
+    if (modelEpochSig() !== P.epoch || limitSig() !== P.limitSig ||
+        plotSig() !== P.plotSig) return;
+  } catch (e){ return; }
+  try { runFull(); } catch (e){
+    try { console.warn('[peak sim] fallback failed: ' + ((e && e.message) || e)); } catch (e2){}
+  }
+}
+function peakWorkerFailed(w, held){
+  var P = PEAK_SIM;
+  if (!held || !P || P.worker !== w || P.id !== held.id || P.cancelled) return;
+  try { console.warn('[peak sim] worker failed: ' + simPoolError); } catch (e){}
+  peakFallbackMain(P);
+}
+function pumpAfterWorkerFree(w){
+  if (!w || !w.__ready || w.__busy) return;
+  if (famRun && famRun.mode === 'par'){ try { famPump(famRun, w); } catch (e){} }
+  else if (plotSweepJobs){ try { plotPump(w); plotPoolCheck(plotSweepJobs); plotSweepTick(plotSweepJobs); } catch (e){} }
+}
+function peakWorkerDone(w, d){
+  var had = w.__fullJob;
+  w.__fullJob = null;
+  w.__busy = false;
+  if (!d || d.err !== undefined){
+    if (had && PEAK_SIM && PEAK_SIM.worker === w && PEAK_SIM.id === had.id){
+      try { console.warn('[peak sim] worker error: ' + ((d && d.err) || 'unknown')); } catch (e){}
+      peakWorkerFailed(w, had);
+    }
+    pumpAfterWorkerFree(w);
+    return;
+  }
+  var P = PEAK_SIM;
+  if (!had || !P || P.worker !== w || P.id !== d.fullSim || P.cancelled){
+    pumpAfterWorkerFree(w);
+    return;
+  }
+  if (!peakStillValid(P)){
+    cancelPeakSim();
+    pumpAfterWorkerFree(w);
+    return;
+  }
+  if (P.timer){ clearTimeout(P.timer); P.timer = null; }
+  if (P.pillShown){
+    P.pillShown = false;
+    try { showProgress(false); } catch (e){}
+  }
+  PEAK_SIM = null;
+  try { applyPeakWorkerResult(P, d); }
+  catch (e){
+    try { console.warn('[peak sim] apply failed: ' + ((e && e.message) || e)); } catch (e2){}
+    peakFallbackMain(P);
+  }
+  pumpAfterWorkerFree(w);
 }
 
 var sweepStarting = false;
@@ -6478,6 +6838,7 @@ function parkLimitFit(f){
   N = endN;
 }
 function useCachedLimitFit(f){
+  try { cancelPeakSim(); } catch (e){}
   limitFit = f;
   parkLimitFit(f);
   renderLimitNow();
@@ -6496,6 +6857,7 @@ function useCachedLimitFit(f){
 }
 async function startLimitSweep(){
   if (plotSweepRun){ plotSweepAbort = true; return; }
+  try { cancelPeakSim(); } catch (e){}
   if (famRun){ plotSweepNotice('Wait for the running sweep to finish.', true); return; }
   if (sweepStarting) return;
   if (simTimer){ clearTimeout(simTimer); simTimer = null; }
@@ -7041,15 +7403,18 @@ function logSetupNow(){
   return {shape:shape, ym:sizeBaseYM(), rowYM:CFG_YM,
           refuelFirst:CFG.refuelFirstDay, refuel:CFG.refuel,
           waterDays:waterDaysLabel(), rewater:CFG.rewater,
+          fps:CFG.fps, gameSpeed:CFG.gameSpeed,
           sim:sim, smallhold:isSH};
 }
 function logFilename(prefix, setup){
   var stamp = 'v'+GAME_VERSION;
   var waterTok = String(setup.waterDays !== undefined && setup.waterDays !== null
     ? setup.waterDays : waterDaysLabel()).replace(/\s*,\s*/g, '-').replace(/\s+/g, '-');
+  var fpsTok = '-FPS' + (setup.fps !== undefined && setup.fps !== null ? setup.fps : 60) +
+               '-GS' + (setup.gameSpeed !== undefined && setup.gameSpeed !== null ? setup.gameSpeed : 1);
   var settings = 'YM'+Math.round(setup.ym*100)+
                  '-RF'+setup.refuelFirst+'-'+setup.refuel+
-                 '-RW'+waterTok+'-'+setup.rewater;
+                 '-RW'+waterTok+'-'+setup.rewater+fpsTok;
   var tail = setup.sim, sig = sigStamp();
   if (prefix === 'SizeLimits')
     return prefix+'_'+stamp+'_'+setup.shape+'_'+settings+'_'+tail+sig+'.csv';
@@ -11293,6 +11658,7 @@ function applyLimitPreview(q){
   if (!q || !q.yr) return false;
   var key = limitClickKey(q);
   if (!key) return false;
+  try { cancelPeakSim(); } catch (e){}
   LIMIT_CLICK_PENDING = null; LIMIT_CLICK_RESTORE = null; LIMIT_CLICK_Q = null;
   pullCfg();
   limitClickSigSync();
@@ -11764,6 +12130,7 @@ function applyOverlayCurvePoint(entry, q){
   if (LIMIT_STALE) return false;
   if (!q.plot) return false;
   if (PLOT_STATE.mode !== 'edge' || PLOT_STATE.preset >= 0) return false;
+  try { cancelPeakSim(); } catch (e){}
   pullCfg();
   var oldKey = currentLimitClickKey();
   var fit = entry.fit || {}, setup = fit.setup || null;
@@ -14228,6 +14595,63 @@ function refreshWaterDaysState(fixValue){
   updateWaterDayHint(res.days);
   return res;
 }
+var FPS_ALLOWED_SPEEDS = [1, 4, 8, 12];
+function fpsNormalizeValue(raw){
+  var s = (raw === undefined || raw === null) ? '' : String(raw).trim();
+  if (s === '') return 60;
+  var n = Number(s);
+  if (!isFinite(n) || n <= 0) return 60;
+  n = Math.round(n);
+  if (n < 1) n = 1;
+  if (n > 1000) n = 1000;
+  return n;
+}
+function fpsNormalizeGameSpeed(raw){
+  var s = (raw === undefined || raw === null) ? '' : String(raw).trim();
+  if (s === '') return 1;
+  var n = Number(s);
+  if (!isFinite(n) || n <= 0) return 1;
+  var best = FPS_ALLOWED_SPEEDS[0], bd = Infinity;
+  for (var i = 0; i < FPS_ALLOWED_SPEEDS.length; i++){
+    var a = FPS_ALLOWED_SPEEDS[i], d = Math.abs(a - n);
+    if (d < bd - 1e-12){ bd = d; best = a; }
+  }
+  return best;
+}
+function fixFpsFields(){
+  var fe = document.getElementById('fps');
+  var ge = document.getElementById('gameSpeed');
+  var fv = fpsNormalizeValue(fe ? fe.value : CFG.fps);
+  var gv = fpsNormalizeGameSpeed(ge ? ge.value : CFG.gameSpeed);
+  if (fe && fe.value !== String(fv)) fe.value = String(fv);
+  if (ge && ge.value !== String(gv)) ge.value = String(gv);
+  CFG.fps = fv; CFG.gameSpeed = gv;
+  return {fps:fv, gameSpeed:gv};
+}
+function updateFpsUI(){
+  var fe = document.getElementById('fps');
+  var ge = document.getElementById('gameSpeed');
+  var errHint = document.getElementById('gameSpeedErrorHint');
+  if (!fe || !ge || !errHint) return;
+  var effDelay = workTransitionDelayEff();
+  // Work Transition Delay is disabled by the game above 8x game speed.
+  var delayOff = CFG.gameSpeed > WORK_TRANSITION_MAX_GAME_SPEED;
+  var wt = document.getElementById('workTransitionDelay');
+  var wtLabel = document.querySelector('label[for="workTransitionDelay"]');
+  if (wt) wt.classList.toggle('chore-off', delayOff);
+  if (wtLabel) wtLabel.classList.toggle('chore-off', delayOff);
+  // Walk-Plough-Sow chain: 100 cm adjacent walk + plough clip + sow clip with its
+  // plough->sow work transition (omitted above 8x), each quantized by the frame timers.
+  var refWalk = 100 / CFG.walkSpd;
+  var refSow = CFG.sow + effDelay;
+  var refChain = refWalk + CFG.plow + refSow;
+  var qChain = fpsQuantWalk(100) + fpsQuantWork(CFG.plow) + fpsQuantWork(refSow);
+  var errPct = (refChain > 0) ? ((qChain / refChain - 1) * 100) : 0;
+  if (!isFinite(errPct)) errPct = 0;
+  var errTxt = String(Math.round(errPct * 10) / 10);
+  errHint.textContent = 'Frame quantization error for a Walk-Plough-Sow chain: +' +
+    errTxt + '%. This is time lost per action.';
+}
 // Reads every control into CFG / CFG_YM / N / families / NW. Split out of refresh() so a
 // Find limit sweep can pull what the fields show right now: the spinner fields (capT
 // included) refresh on an 800ms debounce, so a sweep started inside that window used to
@@ -14240,6 +14664,7 @@ function refreshWaterDaysState(fixValue){
 // core runs with, and a blanked or unparseable field now restores the last good reading
 // instead of a hard-coded one.
 function pullCfg(){
+  try { fixFpsFields(); } catch (e) {}
   CFG.tick    = readNum('tick', CFG.tick, 0.001, 10000);
   CFG.plow    = readNum('plow', CFG.plow, 0.001, 10000);
   CFG.sow     = readNum('sow', CFG.sow, 0.001, 10000);
@@ -14286,6 +14711,7 @@ CFG.simDays = (document.getElementById('capUnit').value === 'y')
   if (famEl && famEl.value !== String(families)) famEl.value = String(families);
   NW  = Math.max(1, Math.min(30, families * famMult));
   try { refreshWaterDaysState(true); } catch (e) {}
+  try { updateFpsUI(); } catch (e) {}
 }
 // Advanced plot failure: cover the Time Control and Worker Timeline bodies with the same
 // message Simulation Results & Statistics shows, without destroying their DOM (the slider, ruler and
@@ -14312,13 +14738,14 @@ function plotPanelOk(bodyId){
 }
 var REFRESH_SEQ = 0;
 var LAST_MODEL_EPOCH = '';
-function refresh(){
+function refresh(opts){
   SETUP_DEFER_SEQ++;
   // A control change supersedes a deferred post-drag run / countdown.
   if (PLOT_SIM_PENDING || PLOT_COUNT.timer){ plotCountdownCancel(); PLOT_SIM_PENDING = false; }
   // A Find limit sweep owns N / COLS / goldenMask while it runs; letting a
   // refresh through mid-sweep would resize the yard under it and corrupt both.
   if (plotSweepRun || famRun) return;
+  try { cancelPeakSim(); } catch (e){}
   var seq = ++REFRESH_SEQ;
   pullCfg();
   limitClickSigSync();      // a settings change invalidates the clicked-run cache
@@ -14388,7 +14815,7 @@ function refresh(){
     var pv0=document.getElementById('gridPreview'); if(pv0) pv0.style.display='none';
     document.getElementById('timeSlider').max = String(CFG.simDays + 1);
     LAST_MODEL_EPOCH = modelEpochSig();
-    runFull();
+    runFull(!!(opts && opts.offloadPeak));
   }
   if (refPending || wsPending){
     Promise.all([pRef || 0, pWs || 0]).then(finishRefresh, finishRefresh);
@@ -14470,7 +14897,7 @@ function withProgress(fn){
     }
   });
 }
-function runFull(){
+function runFull(offloadPeak){
   if (LIMIT_PREVIEW) endLimitPreview();
   // A cached click rebuilds the panels from the stored run; no simulate() call.
   if (LIMIT_CLICK_RESTORE && !simRunning){
@@ -14487,6 +14914,10 @@ function runFull(){
       return;
     }
     LIMIT_CLICK_RESTORE = null;   // stale entry: fall through and simulate
+  }
+  if (offloadPeak && startPeakWorkerSim()){
+    suppressPillOnce = false;
+    return;
   }
   var t0 = performance.now();
   withProgress(function(){
@@ -14892,6 +15323,10 @@ function wirePlotControls(){
         PLOT_STATE.squareFromPreset = -1;
       }
     }
+    if (PLOT_STATE.preset >= 0){
+      var prOpt = PLOT_PRESETS[PLOT_STATE.preset];
+      if (prOpt) applyPresetOptionalSettings(prOpt);
+    }
     syncPlotUI(); refresh();
   });
   // Frontage/length: update the plot immediately (no simulation), then run the 3 s
@@ -15027,8 +15462,24 @@ refreshWaterDaysState(true);
     if (after !== before) setupDeferSim();
   });
 })();
+fixFpsFields();
+updateFpsUI();
+(function(){
+  var fe = document.getElementById('fps');
+  var ge = document.getElementById('gameSpeed');
+  function fpsChanged(){
+    fixFpsFields();
+    updateFpsUI();
+  }
+  [fe, ge].forEach(function(el){
+    if (!el) return;
+    el.addEventListener('input', fpsChanged);
+    el.addEventListener('blur', fpsChanged);
+    el.addEventListener('change', fpsChanged);
+  });
+})();
 // Setup-and-view spinners: the 3 s countdown rule, not the old 800 ms debounce.
-['nFamilies','capT','yieldMod','refuelDays','refuelFirstDay','rewaterDays'].forEach(function(id){
+['nFamilies','capT','yieldMod','refuelDays','refuelFirstDay','rewaterDays','fps','gameSpeed'].forEach(function(id){
   var el = document.getElementById(id);
   if (el) el.addEventListener('change', setupDeferSim);
 });
@@ -15036,7 +15487,7 @@ refreshWaterDaysState(true);
 // mouse-down, so a slider drag or a spinner click never lets an older countdown fire
 // mid-interaction. The new countdown starts on the control's change (mouse-up).
 ['nFamilies','capT','yieldMod','refuelDays','refuelFirstDay','rewaterDays','waterDays',
- 'plotW','plotL','plotWRange','plotLRange'].forEach(function(id){
+ 'fps','gameSpeed','plotW','plotL','plotWRange','plotLRange'].forEach(function(id){
   var el = document.getElementById(id);
   if (el) el.addEventListener('pointerdown', function(){ plotCountdownCancel(); });
 });
@@ -15131,10 +15582,11 @@ var KGV_ID = 'G-0.8.126-e0a87fae';
   function render(d){
     if (!d || !Array.isArray(d.rows)) throw new Error('no rows array');
     var cols = (Array.isArray(d.columns) && d.columns.length === 4) ? d.columns : DEFAULT_COLS;
-    var sm = document.querySelector('details.consider > summary');
-    if (sm && d.summary) sm.textContent = d.summary;
+    var titleEl = document.getElementById('simConsiderTitle');
+    if (titleEl && d.summary) titleEl.textContent = d.summary;
+    var flavorEl = document.getElementById('simConsiderFlavor');
+    if (flavorEl) flavorEl.textContent = d.intro || '';
     var h = '';
-    if (d.intro) h += '<div class="hint" style="margin-bottom:6px">'+d.intro+'</div>';
     if (d.gameVersion) h += '<b>Game Version.</b> '+d.gameVersion;
     h += '<table class="cons"><thead><tr>';
     for (var i=0;i<cols.length;i++) h += '<th>'+cols[i]+'</th>';
